@@ -40,3 +40,21 @@ export function formatDuration(ms: number): string {
   }
   return `${s}秒`;
 }
+
+const TAB_NAMES: Record<string, string> = { diff: "Diff", chat: "Chat", insight: "Insight" };
+
+const KIND_DESCRIPTIONS: Record<Exclude<ActivityKind, "right-tab">, string> = {
+  "pr-select": "PRを開いた",
+  "pr-leave": "PRから離れた",
+  chat: "チャットで質問した",
+  scroll: "スクロールした",
+  focus: "ウィンドウに戻った",
+  blur: "ウィンドウから離れた",
+};
+
+export function describeActivity(a: Activity): string {
+  if (a.kind === "right-tab") {
+    return `${TAB_NAMES[a.detail ?? ""] ?? a.detail ?? ""}タブをクリックした`;
+  }
+  return KIND_DESCRIPTIONS[a.kind] ?? a.kind;
+}

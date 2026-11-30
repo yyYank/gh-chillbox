@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { estimateReviewMs, formatDuration, shouldRecordScroll, type Activity } from "./review-activity";
+import {
+  describeActivity,
+  estimateReviewMs,
+  formatDuration,
+  shouldRecordScroll,
+  type Activity,
+} from "./review-activity";
 
 const at = (min: number, sec = 0) => new Date(Date.UTC(2026, 10, 30, 0, min, sec)).toISOString();
 
@@ -52,5 +58,24 @@ describe("formatDuration", () => {
     expect(formatDuration(0)).toBe("0秒");
     expect(formatDuration(65_000)).toBe("1分5秒");
     expect(formatDuration(3_725_000)).toBe("1時間2分5秒");
+  });
+});
+
+describe("describeActivity", () => {
+  const at0 = "2026-11-30T00:00:00.000Z";
+
+  it("タブ操作はどのタブをクリックしたかを示す", () => {
+    expect(describeActivity({ at: at0, kind: "right-tab", detail: "diff" })).toBe("Diffタブをクリックした");
+    expect(describeActivity({ at: at0, kind: "right-tab", detail: "chat" })).toBe("Chatタブをクリックした");
+    expect(describeActivity({ at: at0, kind: "right-tab", detail: "insight" })).toBe("Insightタブをクリックした");
+  });
+
+  it("タブ以外の操作は何をしたかを示す", () => {
+    expect(describeActivity({ at: at0, kind: "pr-select" })).toBe("PRを開いた");
+    expect(describeActivity({ at: at0, kind: "pr-leave" })).toBe("PRから離れた");
+    expect(describeActivity({ at: at0, kind: "chat" })).toBe("チャットで質問した");
+    expect(describeActivity({ at: at0, kind: "scroll" })).toBe("スクロールした");
+    expect(describeActivity({ at: at0, kind: "focus" })).toBe("ウィンドウに戻った");
+    expect(describeActivity({ at: at0, kind: "blur" })).toBe("ウィンドウから離れた");
   });
 });

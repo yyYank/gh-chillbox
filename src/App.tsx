@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { Bell, RotateCcw, Sun, Moon, ChevronUp, ChevronDown } from "lucide-react";
+import { Bell, RotateCcw, Sun, Moon, ChevronUp, ChevronDown, Timer } from "lucide-react";
 import type { PR, Filter } from "./types";
 import { usePrOrder, useHiddenPrs } from "./useLocalData";
 import { useNotifications } from "./feature/notifications/useNotifications";
@@ -441,6 +441,9 @@ export function App() {
           )}
         </h1>
         <div className="header-actions">
+          <a className="theme-toggle" href="/overview" title="レビュー時間">
+            <Timer size={18} />
+          </a>
           <button type="button" className="theme-toggle" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
             {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
           </button>
