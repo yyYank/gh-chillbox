@@ -17,6 +17,7 @@ type Props = {
   prBody: string;
   onClearSelection: () => void;
   onCloseChat: () => void;
+  onAsk?: () => void;
 };
 
 export function ChatPanel({
@@ -29,6 +30,7 @@ export function ChatPanel({
   prBody,
   onClearSelection,
   onCloseChat,
+  onAsk,
 }: Props) {
   const storageKey = chatStorageKey(repo, prNumber);
   initSession(storageKey, () => loadMessages(storageKey));
@@ -129,6 +131,7 @@ export function ChatPanel({
     }
 
     appendMessage(storageKey, { role: "user", content: question });
+    onAsk?.();
     setInput("");
     clearImages();
     setLoading(true);

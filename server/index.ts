@@ -18,6 +18,7 @@ import { type PrState, closedPrNumbers, parsePrState } from "./pr-state/pr-state
 import { UPLOAD_DIR, imagePromptParts, saveUploadedImage } from "./chat/chat-image";
 import { prListArgs } from "./pr-list/pr-list-args";
 import { createKvStore } from "./store/kv-store";
+import { activityKey, appendActivity, isActivityKind, parseActivities } from "./review-activity/review-activity";
 
 const execFileAsync = promisify(execFile);
 
@@ -668,6 +669,39 @@ app.put("/store/:key{.+}", async (c) => {
 app.delete("/store/:key{.+}", async (c) => {
   await store.remove(c.req.param("key"));
   return c.json({ ok: true });
+});
+
+// 操作ログは件数が増えるため、起動時に全件読み込まれる /store とは別のファイルに置く
+const activityStore = createKvStore(resolve(process.cwd(), ".cache/review-activity.json"));
+
+app.get("/review-activity", async (c) => {
+  const repo = c.req.query("repo");
+  const number = c.req.query("number");
+  if (!repo || !number) {
+    return c.json({ error: "repo and number are required" }, 400);
+  }
+  const all = await activityStore.all();
+  return c.json(parseActivities(all[activityKey(repo, parseInt(number, 10))]));
+});
+
+// 複数のブラウザタブから同時に送られても欠けないよう、server 側で追記する。日時は server の時計で記録する
+app.post("/review-activity", async (c) => {
+  const { repo, number, kind, detail } = await c.req.json<{
+    repo: string;
+    number: number;
+    kind: string;
+    detail?: string;
+  }>();
+  if (!repo || typeof number !== "number" || !isActivityKind(kind)) {
+    return c.json({ error: "repo, number and a valid kind are required" }, 400);
+  }
+  const activity = {
+    at: new Date().toISOString(),
+    kind,
+    ...(typeof detail === "string" ? { detail } : {}),
+  };
+  await activityStore.update(activityKey(repo, number), (prev) => appendActivity(prev, activity));
+  return c.json(activity);
 });
 
 serve({ fetch: app.fetch, port: 3001 }, (info) => {
