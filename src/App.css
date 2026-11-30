@@ -3842,3 +3842,20 @@ tr:hover .memo-view-empty {
   overflow-y: auto;
   font-size: 13px;
 }
+
+.overview {
+  padding: 16px 24px;
+}
+
+.overview-title {
+  margin: 0 0 12px;
+}
+
+.overview-count {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

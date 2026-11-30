@@ -194,6 +194,22 @@ app.get("/pr-detail", async (c) => {
   }
 });
 
+app.get("/pr-title", async (c) => {
+  const repo = c.req.query("repo");
+  const number = c.req.query("number");
+  if (!repo || !number) {
+    return c.json({ error: "repo and number are required" }, 400);
+  }
+
+  try {
+    const { stdout } = await execFileAsync("gh", ["pr", "view", number, "--repo", repo, "--json", "title"]);
+    return c.json(JSON.parse(stdout));
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Unknown error";
+    return c.json({ error: message }, 500);
+  }
+});
+
 // 自分のアカウント名はサーバーが動いている間変わらないので1回だけ取得する
 let viewerLogin: Promise<string> | null = null;
 function getViewerLogin(): Promise<string> {
@@ -682,6 +698,11 @@ app.get("/review-activity", async (c) => {
   }
   const all = await activityStore.all();
   return c.json(parseActivities(all[activityKey(repo, parseInt(number, 10))]));
+});
+
+app.get("/review-activity/all", async (c) => {
+  const all = await activityStore.all();
+  return c.json(Object.fromEntries(Object.entries(all).map(([key, raw]) => [key, parseActivities(raw)])));
 });
 
 // 複数のブラウザタブから同時に送られても欠けないよう、server 側で追記する。日時は server の時計で記録する
