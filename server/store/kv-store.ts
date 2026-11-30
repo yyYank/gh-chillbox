@@ -39,6 +39,11 @@ export function createKvStore(filePath: string) {
       mutate((data) => {
         data[key] = value;
       }),
+    // 追記のように直前の値に依存する書き換えも、書き込みの直列化の中で行う
+    update: (key: string, fn: (prev: string | undefined) => string) =>
+      mutate((data) => {
+        data[key] = fn(data[key]);
+      }),
     remove: (key: string) =>
       mutate((data) => {
         delete data[key];

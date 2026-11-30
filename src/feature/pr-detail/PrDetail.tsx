@@ -24,6 +24,8 @@ import {
   type RightTab,
 } from "./pane-visibility";
 import { appStorage } from "../../app-storage";
+import { useReviewActivity } from "../review-activity/useReviewActivity";
+import { ReviewActivityLog } from "../review-activity/ReviewActivityLog";
 
 marked.setOptions({ gfm: true, breaks: true });
 
@@ -190,6 +192,14 @@ export function PrDetail({
   const commentsRef = useRef<HTMLDivElement>(null);
   const treeWrapRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
+  const { log: activityLog, record: recordActivity } = useReviewActivity(repo, prNumber, active, layoutRef);
+  const [activityOpen, setActivityOpen] = useState(() => {
+    try {
+      return appStorage.getItem(`${storagePrefix}:activityOpen`) === "true";
+    } catch {
+      return false;
+    }
+  });
 
   const handleFileClick = useCallback(
     (path: string, e: React.MouseEvent) => {
@@ -682,6 +692,24 @@ export function PrDetail({
                   <p className="pr-detail-empty">コメントなし</p>
                 ))}
             </div>
+
+            <div className="pr-detail-section">
+              <button
+                type="button"
+                className="pr-detail-accordion"
+                onClick={() => {
+                  const next = !activityOpen;
+                  setActivityOpen(next);
+                  try {
+                    appStorage.setItem(`${storagePrefix}:activityOpen`, String(next));
+                  } catch {}
+                }}
+              >
+                {activityOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                レビュー記録
+              </button>
+              {activityOpen && <ReviewActivityLog log={activityLog} />}
+            </div>
           </>
         )}
       </div>
@@ -727,21 +755,30 @@ export function PrDetail({
             <button
               type="button"
               className={`right-pane-tab${activeTab === "diff" ? " active" : ""}`}
-              onClick={() => setActiveTab("diff")}
+              onClick={() => {
+                setActiveTab("diff");
+                recordActivity("right-tab", "diff");
+              }}
             >
               Diff
             </button>
             <button
               type="button"
               className={`right-pane-tab${activeTab === "chat" ? " active" : ""}`}
-              onClick={() => setActiveTab("chat")}
+              onClick={() => {
+                setActiveTab("chat");
+                recordActivity("right-tab", "chat");
+              }}
             >
               Chat
             </button>
             <button
               type="button"
               className={`right-pane-tab${activeTab === "insight" ? " active" : ""}`}
-              onClick={() => setActiveTab("insight")}
+              onClick={() => {
+                setActiveTab("insight");
+                recordActivity("right-tab", "insight");
+              }}
             >
               Insight
             </button>
@@ -757,6 +794,7 @@ export function PrDetail({
               prBody={data?.body ?? ""}
               onClearSelection={clearSelection}
               onCloseChat={() => applyPane({ left: true, right: false })}
+              onAsk={() => recordActivity("chat")}
             />
           ) : activeTab === "diff" ? (
             <DiffPanel

@@ -40,4 +40,17 @@ describe("createKvStore", () => {
     await Promise.all([store.set("a", "1"), store.set("b", "2"), store.set("c", "3")]);
     expect(await createKvStore(filePath).all()).toEqual({ a: "1", b: "2", c: "3" });
   });
+
+  it("update は直前の値を受け取って書き換える", async () => {
+    const store = createKvStore(filePath);
+    await store.update("a", (prev) => `${prev ?? ""}x`);
+    await store.update("a", (prev) => `${prev ?? ""}y`);
+    expect(await store.all()).toEqual({ a: "xy" });
+  });
+
+  it("update を同時に呼んでも、すべての書き換えが順に反映される", async () => {
+    const store = createKvStore(filePath);
+    await Promise.all(["1", "2", "3"].map((v) => store.update("a", (prev) => `${prev ?? ""}${v}`)));
+    expect(await createKvStore(filePath).all()).toEqual({ a: "123" });
+  });
 });
