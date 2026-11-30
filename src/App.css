@@ -3859,3 +3859,15 @@ tr:hover .memo-view-empty {
   text-decoration: underline;
   cursor: pointer;
 }
+
+.overview-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.overview-copy-status {
+  font-size: 13px;
+  opacity: 0.8;
+}

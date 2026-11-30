@@ -4,6 +4,7 @@ import { ActivityHistory } from "../review-activity/ActivityHistory";
 import type { Activity } from "../review-activity/review-activity";
 import { formatDuration } from "../review-activity/review-activity";
 import { type OverviewRow, summarizeOverview } from "./overview";
+import { copyText, downloadText, toMarkdown, toTsv } from "./overview-export";
 
 function applyStoredTheme() {
   const stored = appStorage.getItem("gh-chillbox:theme");
@@ -24,6 +25,25 @@ export function Overview() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [titles, setTitles] = useState<Record<string, string | null>>({});
+  const [copyStatus, setCopyStatus] = useState<string | null>(null);
+
+  const handleCopyMarkdown = () => {
+    if (!rows) {
+      return;
+    }
+    copyText(toMarkdown(rows, titles))
+      .then(() => setCopyStatus("コピーしました"))
+      .catch(() => setCopyStatus("コピーに失敗しました"))
+      .finally(() => setTimeout(() => setCopyStatus(null), 2000));
+  };
+
+  const handleDownloadTsv = () => {
+    if (!rows) {
+      return;
+    }
+    const date = new Date().toISOString().slice(0, 10);
+    downloadText(`review-time-${date}.tsv`, toTsv(rows, titles), "text/tab-separated-values;charset=utf-8");
+  };
 
   useEffect(() => {
     applyStoredTheme();
@@ -67,6 +87,15 @@ export function Overview() {
   return (
     <div className="overview">
       <h2 className="overview-title">レビュー時間</h2>
+      <div className="overview-actions">
+        <button type="button" className="refresh-btn" onClick={handleCopyMarkdown} disabled={!rows}>
+          Markdownをコピー
+        </button>
+        <button type="button" className="refresh-btn" onClick={handleDownloadTsv} disabled={!rows}>
+          TSVをダウンロード
+        </button>
+        {copyStatus && <span className="overview-copy-status">{copyStatus}</span>}
+      </div>
       {error && <div className="error">{error}</div>}
       {!rows && !error && <p className="pr-detail-empty">読み込み中…</p>}
       {rows && (
