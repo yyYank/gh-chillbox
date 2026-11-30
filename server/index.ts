@@ -525,6 +525,10 @@ app.post("/chat", async (c) => {
       timeout: 295000,
     });
     const parsed = JSON.parse(stdout);
+    // どこで時間がかかっているかを見るための計測ログ。duration_ms は claude 全体、duration_api_ms は API 待ちの合計
+    console.log(
+      `[chat] claude -p done: resumed=${Boolean(existingSessionId)} duration_ms=${parsed.duration_ms} duration_api_ms=${parsed.duration_api_ms} num_turns=${parsed.num_turns}`,
+    );
     if (!existingSessionId && parsed.session_id) {
       chatSessions.set(sessionKey, parsed.session_id);
     }
