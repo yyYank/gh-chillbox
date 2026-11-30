@@ -87,15 +87,6 @@ export function Overview() {
   return (
     <div className="overview">
       <h2 className="overview-title">レビュー時間</h2>
-      <div className="overview-actions">
-        <button type="button" className="refresh-btn" onClick={handleCopyMarkdown} disabled={!rows}>
-          Markdownをコピー
-        </button>
-        <button type="button" className="refresh-btn" onClick={handleDownloadTsv} disabled={!rows}>
-          TSVをダウンロード
-        </button>
-        {copyStatus && <span className="overview-copy-status">{copyStatus}</span>}
-      </div>
       {error && <div className="error">{error}</div>}
       {!rows && !error && <p className="pr-detail-empty">読み込み中…</p>}
       {rows && (
@@ -161,6 +152,15 @@ export function Overview() {
           </tbody>
         </table>
       )}
+      <div className="overview-actions">
+        {copyStatus && <span className="overview-copy-status">{copyStatus}</span>}
+        <button type="button" className="refresh-btn" onClick={handleCopyMarkdown} disabled={!rows}>
+          Markdownをコピー
+        </button>
+        <button type="button" className="refresh-btn" onClick={handleDownloadTsv} disabled={!rows}>
+          TSVをダウンロード
+        </button>
+      </div>
     </div>
   );
 }
