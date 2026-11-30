@@ -44,6 +44,8 @@ export async function postChat(payload: Record<string, unknown>): Promise<string
   return data.answer;
 }
 
+const BROADCAST_BATCH_SIZE = 3;
+
 type Post = (payload: Record<string, unknown>) => Promise<string>;
 type FetchApproved = (repo: string, prNumbers: number[]) => Promise<number[]>;
 
@@ -57,7 +59,7 @@ export async function fetchApprovedPrs(repo: string, prNumbers: number[]): Promi
   return data.approved;
 }
 
-// 開いている全タブに同じ質問を並列で送る。送信中のタブと、指定があれば会話があるタブや approve 済みのタブは飛ばす
+// 開いている全タブに同じ質問を3つずつ並列で送る。送信中のタブと、指定があれば会話があるタブや approve 済みのタブは飛ばす
 export async function broadcastChat(
   repo: string,
   prNumbers: number[],
@@ -77,21 +79,29 @@ export async function broadcastChat(
     (skip ? skipped : sent).push(prNumber);
   }
 
-  await Promise.all(
-    sent.map(async (prNumber) => {
-      const key = chatStorageKey(repo, prNumber);
-      appendMessage(key, { role: "user", content: question });
-      setSession(chatLoadingKey(key), true);
-      try {
-        const answer = await post({ repo, prNumber, question });
-        appendMessage(key, { role: "assistant", content: answer });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "エラーが発生しました";
-        appendMessage(key, { role: "assistant", content: `エラー: ${msg}` });
-      } finally {
-        setSession(chatLoadingKey(key), false);
-      }
-    }),
-  );
+  // 順番待ちのタブも先に送信中にして、別の broadcast で二重に送られないようにする
+  for (const prNumber of sent) {
+    const key = chatStorageKey(repo, prNumber);
+    appendMessage(key, { role: "user", content: question });
+    setSession(chatLoadingKey(key), true);
+  }
+
+  const send = async (prNumber: number) => {
+    const key = chatStorageKey(repo, prNumber);
+    try {
+      const answer = await post({ repo, prNumber, question });
+      appendMessage(key, { role: "assistant", content: answer });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "エラーが発生しました";
+      appendMessage(key, { role: "assistant", content: `エラー: ${msg}` });
+    } finally {
+      setSession(chatLoadingKey(key), false);
+    }
+  };
+
+  // claude -p を一度に大量に起動すると重いので、BROADCAST_BATCH_SIZE 個ずつ送り、全部終わってから次の組を送る
+  for (let i = 0; i < sent.length; i += BROADCAST_BATCH_SIZE) {
+    await Promise.all(sent.slice(i, i + BROADCAST_BATCH_SIZE).map(send));
+  }
   return { sent, skipped };
 }

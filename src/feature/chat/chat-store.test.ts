@@ -151,4 +151,48 @@ describe("broadcastChat", () => {
     });
     expect(loadMessages(chatStorageKey("o/r", 2)).at(-1)).toEqual({ role: "assistant", content: "回答" });
   });
+
+  it("3つずつまとめて送り、その3つがすべて終わってから次の3つを送る", async () => {
+    const started: number[] = [];
+    const resolvers = new Map<number, (answer: string) => void>();
+    const post = (payload: Record<string, unknown>) =>
+      new Promise<string>((resolve) => {
+        started.push(payload.prNumber as number);
+        resolvers.set(payload.prNumber as number, resolve);
+      });
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+
+    const done = broadcastChat(
+      "o/r",
+      [1, 2, 3, 4, 5, 6, 7],
+      "質問",
+      { skipWithHistory: false, skipApproved: false },
+      post,
+    );
+    await flush();
+    // 最初は3つだけ送る
+    expect(started).toEqual([1, 2, 3]);
+    // 順番待ちのタブも送信中にして、別の broadcast で二重に送られないようにする
+    expect(getSession(chatLoadingKey(chatStorageKey("o/r", 7)), false)).toBe(true);
+
+    resolvers.get(1)?.("回答");
+    resolvers.get(2)?.("回答");
+    await flush();
+    // 3つ目が終わるまでは次を送らない
+    expect(started).toEqual([1, 2, 3]);
+
+    resolvers.get(3)?.("回答");
+    await flush();
+    expect(started).toEqual([1, 2, 3, 4, 5, 6]);
+
+    for (const n of [4, 5, 6]) {
+      resolvers.get(n)?.("回答");
+    }
+    await flush();
+    // 余りの1つも最後に送る
+    expect(started).toEqual([1, 2, 3, 4, 5, 6, 7]);
+
+    resolvers.get(7)?.("回答");
+    await expect(done).resolves.toEqual({ sent: [1, 2, 3, 4, 5, 6, 7], skipped: [] });
+  });
 });
