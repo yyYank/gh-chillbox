@@ -13,6 +13,7 @@ import { chatSystemPrompt } from "./chat/chat-system-prompt";
 import { claudeArgs, execWithStdin } from "./chat/claude-cli";
 import { fillPrInfo } from "./chat/chat-pr-info";
 import { startDiffFetch } from "./chat/chat-diff";
+import { targetFileParts } from "./chat/chat-target-file";
 import { isApproved } from "./approval/pr-approval";
 import { type PrState, closedPrNumbers, parsePrState } from "./pr-state/pr-state";
 import { UPLOAD_DIR, imagePromptParts, saveUploadedImage } from "./chat/chat-image";
@@ -395,8 +396,15 @@ async function buildContextParts(body: ChatBody, nonce: string, diff: Promise<st
   return parts;
 }
 
-async function buildInitialPrompt(body: ChatBody, nonce: string, diff: Promise<string | null>): Promise<string> {
-  const { repo, prNumber, question, prTitle, prBody } = body;
+async function buildInitialPrompt(
+  body: ChatBody,
+  nonce: string,
+  diff: Promise<string | null>,
+  // diff 行の質問のときの対象ファイル全文。取れなければ null
+  targetFile: Promise<string | null> = Promise.resolve(null),
+): Promise<string> {
+  const { repo, prNumber, question, prTitle, prBody, diffThread } = body;
+  const fileParts = diffThread ? targetFileParts(diffThread.path, await targetFile, nonce) : [];
   const prUrl = `https://github.com/${repo}/pull/${prNumber}`;
   const parts = [
     `GitHub PR: ${prUrl}`,
@@ -410,6 +418,7 @@ async function buildInitialPrompt(body: ChatBody, nonce: string, diff: Promise<s
     "",
     ...(await buildContextParts(body, nonce, diff)),
     "",
+    ...(fileParts.length > 0 ? [...fileParts, ""] : []),
     "## 質問",
     question,
   ];
@@ -509,13 +518,24 @@ app.post("/chat", async (c) => {
       systemPrompt: chatSystemPrompt(nonce),
     });
 
-    // 質問文づくり(diff 待ち)と git の取得・切り替えは互いに使わないので並列に走らせる
+    const fetched = clone.then(async (repoDir) => {
+      await fetchCommits(repoDir, [sha]);
+      return repoDir;
+    });
+    // 後で await するまでに失敗しても、未処理の reject でサーバーを落とさないようにする
+    fetched.catch(() => {});
+    // diff 行の最初の質問では対象ファイルを質問文に入れる。削除されたファイルなどで取れなければ入れずに続行する
+    const targetPath = existingSessionId ? undefined : filledBody.diffThread?.path;
+    const targetFile: Promise<string | null> = targetPath
+      ? fetched.then((repoDir) => gitOutput(repoDir, ["show", `${sha}:${targetPath}`])).catch(() => null)
+      : Promise.resolve(null);
+
+    // 質問文づくり(diff 待ち)と worktree の切り替えは互いに使わないので並列に走らせる
     const [prompt, worktreeDir] = await Promise.all([
-      existingSessionId ? buildFollowUpPrompt(filledBody, nonce, diff) : buildInitialPrompt(filledBody, nonce, diff),
-      clone.then(async (repoDir) => {
-        await fetchCommits(repoDir, [sha]);
-        return ensureWorktree(repoDir, prNumber, sha);
-      }),
+      existingSessionId
+        ? buildFollowUpPrompt(filledBody, nonce, diff)
+        : buildInitialPrompt(filledBody, nonce, diff, targetFile),
+      fetched.then((repoDir) => ensureWorktree(repoDir, prNumber, sha)),
     ]);
 
     // claude はコードを読んでから答えるため時間がかかる。Node のサーバーは1リクエストを300秒で打ち切るので、
