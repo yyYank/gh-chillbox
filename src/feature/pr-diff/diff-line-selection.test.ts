@@ -17,7 +17,18 @@ describe("clickLine", () => {
     expect(clickLine(second, "a.ts", 1, true)).toEqual({ path: "a.ts", anchorIdx: 3, focusIdx: 1 });
   });
 
-  it("Shift なしで別の行をクリックすると、その1行を選び直す", () => {
+  // Shift を押さなくても、始点と終点を順にクリックするだけで範囲を選べる
+  it("1行だけ選んでいるときに Shift なしで別の行をクリックすると、最初の行からの範囲になる", () => {
+    const first = clickLine(null, "a.ts", 3, false);
+    expect(clickLine(first, "a.ts", 7, false)).toEqual({ path: "a.ts", anchorIdx: 3, focusIdx: 7 });
+  });
+
+  it("1行だけ選んでいるときに Shift なしで別のファイルの行をクリックすると、その1行を選び直す", () => {
+    const first = clickLine(null, "a.ts", 3, false);
+    expect(clickLine(first, "b.ts", 7, false)).toEqual({ path: "b.ts", anchorIdx: 7, focusIdx: 7 });
+  });
+
+  it("範囲を選んだあとに Shift なしで別の行をクリックすると、その1行を選び直す", () => {
     const range = clickLine(clickLine(null, "a.ts", 3, false), "a.ts", 7, true);
     expect(clickLine(range, "a.ts", 5, false)).toEqual({ path: "a.ts", anchorIdx: 5, focusIdx: 5 });
   });

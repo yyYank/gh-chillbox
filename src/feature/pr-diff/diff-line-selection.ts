@@ -1,4 +1,4 @@
-// 行番号のクリックで選んでいる範囲。anchorIdx は最初にクリックした行で、Shift+クリックの起点になる
+// 行番号のクリックで選んでいる範囲。anchorIdx は最初にクリックした行で、範囲の起点になる
 export type LineSelection = { path: string; anchorIdx: number; focusIdx: number };
 
 export function clickLine(
@@ -7,12 +7,14 @@ export function clickLine(
   idx: number,
   shift: boolean,
 ): LineSelection | null {
-  if (shift && current && current.path === path) {
+  const inSameFile = current?.path === path;
+  if (shift && current && inSameFile) {
     return { path, anchorIdx: current.anchorIdx, focusIdx: idx };
   }
-  const isSameSingleLine = !shift && current?.path === path && current.anchorIdx === idx && current.focusIdx === idx;
-  if (isSameSingleLine) {
-    return null;
+  const isSingleLine = !!current && inSameFile && current.anchorIdx === current.focusIdx;
+  if (!shift && current && isSingleLine) {
+    // 同じ行をもう一度クリックしたら解除。別の行なら Shift なしでも始点〜終点の範囲にする
+    return current.anchorIdx === idx ? null : { path, anchorIdx: current.anchorIdx, focusIdx: idx };
   }
   return { path, anchorIdx: idx, focusIdx: idx };
 }
