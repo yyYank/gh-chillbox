@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { Bell, RotateCcw, Sun, Moon, ChevronUp, ChevronDown, Timer, Menu } from "lucide-react";
+import { Bell, RotateCcw, Sun, Moon, ChevronUp, ChevronDown, Timer, Menu, ListFilter, Settings } from "lucide-react";
 import type { PR, Filter } from "./types";
 import { usePrOrder, useHiddenPrs } from "./useLocalData";
 import { useNotifications } from "./feature/notifications/useNotifications";
@@ -592,7 +592,10 @@ export function App() {
             <div className="drawer-overlay" onClick={() => setFilterDrawerOpen(false)} role="presentation" />
           )}
           <div className={`filter-bar${filterDrawerOpen ? " filter-bar-open" : ""}`}>
-            <h2 className="filter-drawer-title">PR絞り込み</h2>
+            <h2 className="filter-drawer-title">
+              <ListFilter size={16} />
+              PR絞り込み
+            </h2>
             <button
               type="button"
               className={`filter-btn ${filter === "open" ? "active" : ""}`}
@@ -630,7 +633,10 @@ export function App() {
                 非表示PR ({hiddenSet.size})
               </button>
             )}
-            <h2 className="filter-drawer-title">設定</h2>
+            <h2 className="filter-drawer-title">
+              <Settings size={16} />
+              設定
+            </h2>
             <a className="filter-btn filter-drawer-only" href="/overview">
               レビュー時間
             </a>
