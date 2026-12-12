@@ -640,6 +640,17 @@ th.col-rank {
   .pr-table .col-detail {
     display: none;
   }
+  /* 非表示ボタンは折り返さず、カード右下に控えめに重ねる */
+  .pr-table tbody tr.sortable-row {
+    position: relative;
+  }
+  .pr-table .col-hide {
+    position: absolute;
+    bottom: 6px;
+    right: 8px;
+    width: auto;
+    opacity: 0.5;
+  }
   .pr-table td.empty {
     flex-basis: 100%;
     padding: 32px 0;
@@ -1037,6 +1048,7 @@ tr:hover .memo-view-empty {
 }
 
 /* ===== Detail chevron column ===== */
+.col-hide,
 .col-detail {
   width: 40px;
   text-align: center;

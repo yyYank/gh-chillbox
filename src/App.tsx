@@ -429,6 +429,12 @@ export function App() {
 
   const drawerItemClass = selectedPr === null ? " in-filter-drawer" : "";
 
+  const confirmHide = (prNumber: number) => {
+    if (window.confirm(`#${prNumber} を非表示にしますか？`)) {
+      hide(prNumber);
+    }
+  };
+
   const selectFilter = (next: Filter) => {
     setFilter(next);
     setFilterDrawerOpen(false);
@@ -679,6 +685,7 @@ export function App() {
                     <th>更新日時</th>
                     <th>メモ</th>
                     {filter === "hidden" && <th />}
+                    {filter !== "hidden" && <th className="col-hide" />}
                     {filter !== "hidden" && <th className="col-detail" />}
                   </tr>
                 </thead>
@@ -728,7 +735,7 @@ export function App() {
                     >
                       <tbody>
                         <tr className="group-header-row">
-                          <td colSpan={10}>{author}</td>
+                          <td colSpan={11}>{author}</td>
                         </tr>
                         {groupPrs.map((pr, idx) => (
                           <SortableRow
@@ -746,6 +753,7 @@ export function App() {
                               });
                             }}
                             onDetail={openPrDetailInNewTab}
+                            onHide={confirmHide}
                             memo={memos[pr.number] ?? ""}
                             onMemoChange={updateMemo}
                           />
@@ -758,7 +766,7 @@ export function App() {
                     <tbody>
                       {sortedPrs.length === 0 && !loading && (
                         <tr>
-                          <td colSpan={10} className="empty">
+                          <td colSpan={11} className="empty">
                             {repo.trim() ? "該当するPRがありません" : "リポジトリを入力してください"}
                           </td>
                         </tr>
@@ -779,6 +787,7 @@ export function App() {
                             });
                           }}
                           onDetail={openPrDetailInNewTab}
+                          onHide={confirmHide}
                           memo={memos[pr.number] ?? ""}
                           onMemoChange={updateMemo}
                         />
@@ -797,7 +806,7 @@ export function App() {
           x={contextMenu.x}
           y={contextMenu.y}
           onHide={() => {
-            hide(contextMenu.prNumber);
+            confirmHide(contextMenu.prNumber);
             setContextMenu(null);
           }}
           onClose={() => setContextMenu(null)}
