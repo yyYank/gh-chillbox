@@ -631,6 +631,10 @@ th.col-rank {
   .pr-table .col-memo {
     flex-basis: 100%;
   }
+  /* 行タップで詳細を開けるので右矢印は不要 */
+  .pr-table .col-detail {
+    display: none;
+  }
   .pr-table td.empty {
     flex-basis: 100%;
     padding: 32px 0;
