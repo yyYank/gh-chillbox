@@ -432,6 +432,16 @@ body {
   white-space: nowrap;
 }
 
+.col-author {
+  white-space: nowrap;
+}
+
+.author-avatar {
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: -3px;
+}
+
 .draft-badge {
   display: inline-block;
   padding: 2px 8px;

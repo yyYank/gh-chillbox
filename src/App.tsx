@@ -19,6 +19,7 @@ import headerLogo from "./assets/logo.png";
 import headerLogoDark from "./assets/logo-dark.png";
 import { setMemo, parseMemos, memoStorageKey, type PrMemos } from "./feature/pull-requests/pr-memo";
 import { MemoCell } from "./feature/pull-requests/MemoCell";
+import { AuthorAvatar } from "./feature/pull-requests/AuthorAvatar";
 import { openPrDetailInNewTab } from "./feature/pull-requests/open-pr-detail";
 import { appStorage } from "./app-storage";
 
@@ -690,7 +691,10 @@ export function App() {
                           {pr.isDraft && <span className="draft-badge">Draft</span>}
                           {pr.title}
                         </td>
-                        <td>{pr.author.login}</td>
+                        <td className="col-author">
+                          <AuthorAvatar login={pr.author.login} />
+                          {pr.author.login}
+                        </td>
                         <td>{reviewers(pr)}</td>
                         <td className="col-date">{formatDate(pr.createdAt)}</td>
                         <td className="col-date">{formatDate(pr.updatedAt)}</td>

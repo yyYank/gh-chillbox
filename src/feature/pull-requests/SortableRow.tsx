@@ -3,6 +3,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, ChevronRight } from "lucide-react";
 import type { PR } from "../../types";
 import { MemoCell } from "./MemoCell";
+import { AuthorAvatar } from "./AuthorAvatar";
 import { prStateBadge } from "./pr-state";
 
 type Props = {
@@ -50,7 +51,10 @@ export function SortableRow({ pr, rank, reviewers, formatDate, onContextMenu, on
         {pr.isDraft && <span className="draft-badge">Draft</span>}
         {pr.title}
       </td>
-      <td>{pr.author.login}</td>
+      <td className="col-author">
+        <AuthorAvatar login={pr.author.login} />
+        {pr.author.login}
+      </td>
       <td>{reviewers}</td>
       <td className="col-date">{formatDate(pr.createdAt)}</td>
       <td className="col-date">{formatDate(pr.updatedAt)}</td>
