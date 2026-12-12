@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { Bell, RotateCcw, Sun, Moon, ChevronUp, ChevronDown, Timer } from "lucide-react";
+import { Bell, RotateCcw, Sun, Moon, ChevronUp, ChevronDown, Timer, Menu } from "lucide-react";
 import type { PR, Filter } from "./types";
 import { usePrOrder, useHiddenPrs } from "./useLocalData";
 import { useNotifications } from "./feature/notifications/useNotifications";
@@ -97,6 +97,7 @@ export function App() {
     prNumber: number;
   } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [prTitle, setPrTitle] = useState<string | null>(null);
   const [headerCollapsed, setHeaderCollapsed] = useState(loadHeaderCollapsed);
@@ -413,6 +414,13 @@ export function App() {
 
   const reviewers = (pr: PR) => pr.reviewRequests.map((r) => r.login).join(", ") || "—";
 
+  const drawerItemClass = selectedPr === null ? " in-filter-drawer" : "";
+
+  const selectFilter = (next: Filter) => {
+    setFilter(next);
+    setFilterDrawerOpen(false);
+  };
+
   const formatDate = (iso: string) => {
     const d = new Date(iso);
     const pad = (n: number) => String(n).padStart(2, "0");
@@ -423,6 +431,17 @@ export function App() {
     <div className="app">
       <header className="header sticky-header">
         <h1>
+          {/* モバイルではフィルタをサイドドロワーに収め、ここから開く */}
+          {selectedPr === null && (
+            <button
+              type="button"
+              className="filter-menu-btn"
+              onClick={() => setFilterDrawerOpen(true)}
+              aria-label="フィルタを開く"
+            >
+              <Menu size={20} />
+            </button>
+          )}
           <img src={headerLogo} alt="ChillBox" height={24} className="header-logo header-logo-light" />
           <img src={headerLogoDark} alt="ChillBox" height={24} className="header-logo header-logo-dark" />
           <img src={headerIcon} alt="" width={28} height={28} className="header-icon header-icon-light" />
@@ -441,10 +460,15 @@ export function App() {
           )}
         </h1>
         <div className="header-actions">
-          <a className="theme-toggle" href="/overview" title="レビュー時間">
+          {/* 一覧画面のモバイル表示ではサイドドロワーへ移す */}
+          <a className={`theme-toggle${drawerItemClass}`} href="/overview" title="レビュー時間">
             <Timer size={18} />
           </a>
-          <button type="button" className="theme-toggle" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
+          <button
+            type="button"
+            className={`theme-toggle${drawerItemClass}`}
+            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+          >
             {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
           </button>
           <button type="button" className="notification-bell" onClick={() => setDrawerOpen(true)}>
@@ -564,32 +588,36 @@ export function App() {
         ))}
       {selectedPr === null && (
         <>
-          <div className="filter-bar">
+          {filterDrawerOpen && (
+            <div className="drawer-overlay" onClick={() => setFilterDrawerOpen(false)} role="presentation" />
+          )}
+          <div className={`filter-bar${filterDrawerOpen ? " filter-bar-open" : ""}`}>
+            <h2 className="filter-drawer-title">PR絞り込み</h2>
             <button
               type="button"
               className={`filter-btn ${filter === "open" ? "active" : ""}`}
-              onClick={() => setFilter("open")}
+              onClick={() => selectFilter("open")}
             >
               Open PR
             </button>
             <button
               type="button"
               className={`filter-btn ${filter === "reviewer-me" ? "active" : ""}`}
-              onClick={() => setFilter("reviewer-me")}
+              onClick={() => selectFilter("reviewer-me")}
             >
               Open PR &amp; Reviewer @me
             </button>
             <button
               type="button"
               className={`filter-btn ${filter === "closed" ? "active" : ""}`}
-              onClick={() => setFilter("closed")}
+              onClick={() => selectFilter("closed")}
             >
               Closed PR
             </button>
             <button
               type="button"
               className={`filter-btn ${filter === "group-by-author" ? "active" : ""}`}
-              onClick={() => setFilter("group-by-author")}
+              onClick={() => selectFilter("group-by-author")}
             >
               Author別
             </button>
@@ -597,11 +625,22 @@ export function App() {
               <button
                 type="button"
                 className={`filter-btn ${filter === "hidden" ? "active" : ""}`}
-                onClick={() => setFilter("hidden")}
+                onClick={() => selectFilter("hidden")}
               >
                 非表示PR ({hiddenSet.size})
               </button>
             )}
+            <h2 className="filter-drawer-title">設定</h2>
+            <a className="filter-btn filter-drawer-only" href="/overview">
+              レビュー時間
+            </a>
+            <button
+              type="button"
+              className="filter-btn filter-drawer-only"
+              onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+            >
+              {theme === "light" ? "ダークモード" : "ライトモード"}
+            </button>
           </div>
 
           {error && <div className="error">{error}</div>}

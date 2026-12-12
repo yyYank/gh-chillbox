@@ -333,6 +333,12 @@ body {
   margin-bottom: 20px;
 }
 
+.filter-menu-btn,
+.filter-drawer-title,
+.filter-drawer-only {
+  display: none;
+}
+
 .filter-btn {
   padding: 8px 20px;
   border: 1px solid var(--border);
@@ -511,16 +517,69 @@ th.col-rank {
   .repo-combo {
     max-width: none;
   }
-  .filter-bar {
-    gap: 8px;
-    margin-bottom: 12px;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+  .filter-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 8px;
+    padding: 4px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
   }
+
+  /* フィルタボタンは左から開くドロワーに縦並びで表示する */
+  .filter-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 260px;
+    max-width: 80vw;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    background: var(--surface);
+    box-shadow: var(--drawer-shadow);
+    z-index: 1000;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+  }
+  .filter-bar-open {
+    transform: translateX(0);
+  }
+  .filter-drawer-title {
+    display: block;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+  /* ドロワー内は角丸なしの横線区切りの一覧にする */
   .filter-btn {
-    flex-shrink: 0;
-    padding: 6px 14px;
-    white-space: nowrap;
+    padding: 14px 20px;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    text-align: left;
+  }
+  .filter-btn:hover {
+    background: var(--hover-bg);
+  }
+  .filter-btn.active {
+    background: transparent;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .filter-drawer-only {
+    display: block;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+  .header-actions .in-filter-drawer {
+    display: none;
   }
 
   /* 行をカード状に折り返す: 1行目=番号, 2行目=タイトル, 3行目=その他 */
