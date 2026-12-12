@@ -613,8 +613,13 @@ th.col-rank {
     padding: 0;
     border-bottom: none;
   }
+  /* 並べ替えは行の長押しで行うので、つまみは隠し長押しの文字選択も抑える */
   .pr-table .col-drag {
-    width: auto;
+    display: none;
+  }
+  .pr-table tbody tr.sortable-row {
+    -webkit-touch-callout: none;
+    user-select: none;
   }
   .pr-table .col-rank {
     min-width: 0;

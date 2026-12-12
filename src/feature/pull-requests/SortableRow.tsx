@@ -20,8 +20,12 @@ type Props = {
 export function SortableRow({ pr, rank, reviewers, formatDate, onContextMenu, onDetail, memo, onMemoChange }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: pr.number });
 
+  // タッチは行全体の長押しで掴み、マウスはつまみだけで掴む
+  const { onTouchStart, ...handleListeners } = listeners ?? {};
+
   const style = {
-    transform: CSS.Transform.toString(transform),
+    // 行の高さが揃わないモバイル表示で縦に伸び縮みしないよう、移動だけを適用する
+    transform: CSS.Translate.toString(transform),
     transition,
     opacity: isDragging ? 0.5 : undefined,
   };
@@ -34,8 +38,9 @@ export function SortableRow({ pr, rank, reviewers, formatDate, onContextMenu, on
       className={`sortable-row${pr.isDraft ? " draft" : ""}`}
       onContextMenu={onContextMenu}
       onClick={() => onDetail(pr.number)}
+      onTouchStart={onTouchStart as React.TouchEventHandler | undefined}
     >
-      <td className="col-drag" {...attributes} {...listeners} onClick={(e) => e.stopPropagation()}>
+      <td className="col-drag" {...attributes} {...handleListeners} onClick={(e) => e.stopPropagation()}>
         <span className="drag-handle">
           <GripVertical size={16} />
         </span>
