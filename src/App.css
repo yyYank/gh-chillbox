@@ -571,8 +571,8 @@ th.col-rank {
   .header-pane-slot {
     display: flex;
   }
-  /* ペイン切替はヘッダへ移すので、ツールバー側は隠す */
-  .pane-toolbar .pane-toggles {
+  /* ペイン切替はヘッダへ移し、一覧に戻るボタンも出さないので、ツールバーごと隠す */
+  .pr-detail-layout .pane-toolbar {
     display: none;
   }
   /* diff の絞り込み欄と文字サイズはサイドドロワーへ移すので、diff 画面側は隠す */
