@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Eraser, CheckCircle, Trash2 } from "lucide-react";
 import type { AppNotification } from "../../types";
+import { formatMessage, formatType } from "./notification-format";
 
 type Props = {
   open: boolean;
@@ -12,39 +13,6 @@ type Props = {
   onDismissClosed: () => void;
   onMarkRead: (id: string) => void;
 };
-
-function formatType(reason: string): string {
-  switch (reason) {
-    case "mention":
-      return "メンション";
-    case "review_requested":
-      return "レビュー依頼";
-    case "assign":
-      return "アサイン";
-    case "author":
-      return "作成者通知";
-    case "comment":
-      return "コメント";
-    default:
-      return "通知";
-  }
-}
-
-function formatMessage(n: AppNotification): string {
-  switch (n.type) {
-    case "mention":
-      if (n.message) {
-        return `PR#${n.prNumber} ${n.actor ? `@${n.actor}` : ""}: ${n.message}`;
-      }
-      return `PR#${n.prNumber}であなたがメンションされました`;
-    case "review_requested":
-      return `あなたがPR#${n.prNumber}のreviewerにアサインされました`;
-    case "assign":
-      return `あなたがPR#${n.prNumber}にアサインされました`;
-    default:
-      return `PR#${n.prNumber}: ${n.prTitle}`;
-  }
-}
 
 function formatTime(iso: string): string {
   const d = new Date(iso);
