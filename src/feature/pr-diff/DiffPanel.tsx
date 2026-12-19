@@ -262,29 +262,35 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
     return <div className="diff-panel-status">差分なし</div>;
   }
 
+  const filterInputs = (
+    <>
+      <div className="diff-filter-input-wrap">
+        <FolderOpen size={14} className="diff-filter-icon" />
+        <input
+          type="text"
+          className="diff-filter-input"
+          placeholder="パス / ファイル名で絞り込み…"
+          value={pathQuery}
+          onChange={(e) => setPathQuery(e.target.value)}
+        />
+      </div>
+      <div className="diff-filter-input-wrap">
+        <Search size={14} className="diff-filter-icon" />
+        <input
+          type="text"
+          className="diff-filter-input"
+          placeholder="テキストで絞り込み…"
+          value={textQuery}
+          onChange={(e) => setTextQuery(e.target.value)}
+        />
+      </div>
+    </>
+  );
+
   return (
     <div className="diff-panel">
       <div className="diff-filter-bar">
-        <div className="diff-filter-input-wrap">
-          <FolderOpen size={14} className="diff-filter-icon" />
-          <input
-            type="text"
-            className="diff-filter-input"
-            placeholder="パス / ファイル名で絞り込み…"
-            value={pathQuery}
-            onChange={(e) => setPathQuery(e.target.value)}
-          />
-        </div>
-        <div className="diff-filter-input-wrap">
-          <Search size={14} className="diff-filter-icon" />
-          <input
-            type="text"
-            className="diff-filter-input"
-            placeholder="テキストで絞り込み…"
-            value={textQuery}
-            onChange={(e) => setTextQuery(e.target.value)}
-          />
-        </div>
+        {filterInputs}
         <span className="diff-filter-count">
           <FileText size={12} />
           {filteredFiles.length}/{allFiles.length}
