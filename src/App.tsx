@@ -446,6 +446,25 @@ export function App() {
     return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
 
+  const settingsDrawerItems = (
+    <>
+      <h2 className="filter-drawer-title">
+        <Settings size={16} />
+        設定
+      </h2>
+      <a className="filter-btn filter-drawer-only" href="/overview">
+        レビュー時間
+      </a>
+      <button
+        type="button"
+        className="filter-btn filter-drawer-only"
+        onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+      >
+        {theme === "light" ? "ダークモード" : "ライトモード"}
+      </button>
+    </>
+  );
+
   return (
     <div className="app">
       <header className="header sticky-header">
@@ -653,20 +672,7 @@ export function App() {
                 非表示PR ({hiddenSet.size})
               </button>
             )}
-            <h2 className="filter-drawer-title">
-              <Settings size={16} />
-              設定
-            </h2>
-            <a className="filter-btn filter-drawer-only" href="/overview">
-              レビュー時間
-            </a>
-            <button
-              type="button"
-              className="filter-btn filter-drawer-only"
-              onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-            >
-              {theme === "light" ? "ダークモード" : "ライトモード"}
-            </button>
+            {settingsDrawerItems}
           </div>
 
           {error && <div className="error">{error}</div>}
