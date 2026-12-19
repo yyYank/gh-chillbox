@@ -466,7 +466,7 @@ export function App() {
           <img src={headerIcon} alt="" width={28} height={28} className="header-icon header-icon-light" />
           <img src={headerIconDark} alt="" width={28} height={28} className="header-icon header-icon-dark" />
         </h1>
-        {/* モバイルではヘッダの一番上に1行で出し、長いタイトルは横スクロールさせる */}
+        {/* モバイルでは表示しない（PR詳細本文にタイトルがあるため） */}
         {prTitle && selectedPr !== null && (
           <span className="header-pr-title">
             {prTitle.replace(/ #\d+$/, "")}{" "}

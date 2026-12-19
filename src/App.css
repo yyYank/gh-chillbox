@@ -518,15 +518,8 @@ th.col-rank {
   .sticky-header {
     padding: 12px 0 8px;
   }
-  .header {
-    flex-wrap: wrap;
-  }
   .header-pr-title {
-    order: -1;
-    flex-basis: 100%;
-    margin: 0 0 8px;
-    white-space: nowrap;
-    overflow-x: auto;
+    display: none;
   }
   :root .header h1 .header-logo {
     display: none;
