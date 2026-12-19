@@ -1,19 +1,8 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { createPortal } from "react-dom";
 import { marked } from "marked";
-import {
-  ArrowLeft,
-  ChevronDown,
-  ChevronRight,
-  FileDiff,
-  FileText,
-  FolderTree,
-  MessageSquareQuote,
-  PanelLeft,
-  PanelRight,
-  X,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, MessageSquareQuote, X } from "lucide-react";
 import { FileTree } from "./FileTree";
+import { PrDetailDesktopToolbar, PrDetailMobileControls } from "./PrDetailControls";
 import { toggleFolderSelection } from "./file-tree";
 import { isSectionContentShown, type MobilePreview } from "./mobile-preview";
 import { ChatPanel } from "../chat/ChatPanel";
@@ -28,14 +17,7 @@ import { CallGraph } from "../insights/call-graph/CallGraph";
 import { ApiPreview } from "../insights/api-preview/ApiPreview";
 import { GoDocPreview } from "../insights/godoc-preview/GoDocPreview";
 import { TestsPreview } from "../insights/tests-preview/TestsPreview";
-import {
-  toggleLeft,
-  toggleRight,
-  gridColumns,
-  parseRightTab,
-  type PaneVisibility,
-  type RightTab,
-} from "./pane-visibility";
+import { gridColumns, parseRightTab, type PaneVisibility, type RightTab } from "./pane-visibility";
 import { appStorage } from "../../app-storage";
 import { useReviewActivity } from "../review-activity/useReviewActivity";
 import { ReviewActivityLog } from "../review-activity/ReviewActivityLog";
@@ -536,66 +518,23 @@ export function PrDetail({
     onCloseDrawer?.();
   };
 
-  const paneToggles = (
-    <div className="pane-toggles">
-      <button
-        type="button"
-        className={`pane-toggle${pane.left ? " active" : ""}`}
-        onClick={() => applyPane(toggleLeft(pane))}
-        aria-pressed={pane.left}
-        title="変更ファイル・コメントの表示切替"
-      >
-        <PanelLeft size={16} className="pane-icon-wide" />
-        <FolderTree size={16} className="pane-icon-narrow" />
-      </button>
-      <button
-        type="button"
-        className={`pane-toggle${pane.right ? " active" : ""}`}
-        onClick={() => applyPane(toggleRight(pane))}
-        aria-pressed={pane.right}
-        title="Chat / Diff / Insight の表示切替"
-      >
-        <PanelRight size={16} className="pane-icon-wide" />
-        <FileDiff size={16} className="pane-icon-narrow" />
-      </button>
-    </div>
-  );
-
   return (
     <div
       className={`pr-detail-layout${hasChat ? " has-chat" : ""}`}
       ref={layoutRef}
       style={hasChat ? { gridTemplateColumns: gridColumns(pane, splitRatio) } : undefined}
     >
-      <div className={`pane-toolbar${toolbarHidden ? " collapsed" : ""}`}>
-        <button type="button" className="pr-detail-back" onClick={onBack}>
-          <ArrowLeft size={16} />
-          一覧に戻る
-        </button>
-        {paneToggles}
-        {active && headerPaneSlot && createPortal(paneToggles, headerPaneSlot)}
-        {active &&
-          data &&
-          drawerDetailSlot &&
-          createPortal(
-            <>
-              <h2 className="filter-drawer-title">
-                <FileText size={16} />
-                PR詳細
-              </h2>
-              <button type="button" className="filter-btn" onClick={() => openMobilePreview("slides")}>
-                スライド
-              </button>
-              <button type="button" className="filter-btn" onClick={() => openMobilePreview("body")}>
-                本文
-              </button>
-              <button type="button" className="filter-btn" onClick={() => openMobilePreview("comments")}>
-                コメント ({data.comments.length})
-              </button>
-            </>,
-            drawerDetailSlot,
-          )}
-      </div>
+      <PrDetailDesktopToolbar pane={pane} onChange={applyPane} hidden={toolbarHidden} onBack={onBack} />
+      {active && (
+        <PrDetailMobileControls
+          pane={pane}
+          onChange={applyPane}
+          headerPaneSlot={headerPaneSlot}
+          drawerDetailSlot={drawerDetailSlot}
+          commentCount={data ? data.comments.length : null}
+          onOpenPreview={openMobilePreview}
+        />
+      )}
 
       <div className={`pr-detail${pane.left ? "" : " pane-hidden"}`}>
         {loading && <div className="pr-detail-loading">読み込み中…</div>}
