@@ -14,7 +14,7 @@ document.body.appendChild(container);
 const root = createRoot(container);
 
 afterEach(() => {
-  act(() => root.render(<></>));
+  act(() => root.render(null));
 });
 
 const authorHelpButton = () =>
