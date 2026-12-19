@@ -632,6 +632,51 @@ th.col-rank {
     background: var(--accent);
     font-size: 0;
   }
+  /* スライド・本文・コメントはサイドドロワーから開き、画面いっぱいに重ねて表示する */
+  .pr-detail .mobile-drawer-section,
+  .pr-detail .hide-on-mobile {
+    display: none;
+  }
+  .pr-detail .mobile-drawer-section.mobile-preview-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    overflow-y: auto;
+  }
+  .mobile-preview-open > .pr-detail-accordion {
+    display: none;
+  }
+  .mobile-preview-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .mobile-preview-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+  .mobile-preview-close {
+    display: inline-flex;
+    padding: 4px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+  /* 全画面表示の本文からも「引用して質問」を押せるようにする */
+  .pr-detail-layout .quote-floating-btn {
+    z-index: 1100;
+  }
   .drawer-diff-filter {
     display: flex;
     flex-direction: column;
@@ -1591,8 +1636,18 @@ tr:hover .memo-view-empty {
 .pane-hidden {
   display: none;
 }
+/* スマホでは左右のペインが上下に並ぶので、左右ではなく中身を表すアイコンにする */
+.pane-icon-narrow {
+  display: none;
+}
 
 @media (max-width: 768px) {
+  .pane-icon-wide {
+    display: none;
+  }
+  .pane-icon-narrow {
+    display: inline;
+  }
   .pr-detail-layout.has-chat {
     display: block;
   }

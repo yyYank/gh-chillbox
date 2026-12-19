@@ -1,9 +1,21 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { marked } from "marked";
-import { ArrowLeft, ChevronDown, ChevronRight, MessageSquareQuote, PanelLeft, PanelRight } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  FileDiff,
+  FileText,
+  FolderTree,
+  MessageSquareQuote,
+  PanelLeft,
+  PanelRight,
+  X,
+} from "lucide-react";
 import { FileTree } from "./FileTree";
 import { toggleFolderSelection } from "./file-tree";
+import { isSectionContentShown, type MobilePreview } from "./mobile-preview";
 import { ChatPanel } from "../chat/ChatPanel";
 import { DiffPanel } from "../pr-diff/DiffPanel";
 import { MarpDeck } from "../pr-diff/MarpPreview";
@@ -101,6 +113,9 @@ type Props = {
   headerPaneSlot?: HTMLElement | null;
   // モバイルで diff の絞り込み欄を出すサイドドロワー内の置き場所
   drawerDiffSlot?: HTMLElement | null;
+  // モバイルでスライド・本文・コメントを開くボタンを出すサイドドロワー内の置き場所
+  drawerDetailSlot?: HTMLElement | null;
+  onCloseDrawer?: () => void;
 };
 
 export function PrDetail({
@@ -113,6 +128,8 @@ export function PrDetail({
   active = true,
   headerPaneSlot = null,
   drawerDiffSlot = null,
+  drawerDetailSlot = null,
+  onCloseDrawer,
 }: Props) {
   const storagePrefix = `gh-chillbox:${repo}:${prNumber}`;
   const [data, setData] = useState<PrDetailData | null>(null);
@@ -125,6 +142,7 @@ export function PrDetail({
       return true;
     }
   });
+  const [mobilePreview, setMobilePreview] = useState<MobilePreview | null>(null);
   const [slidesOpen, setSlidesOpen] = useState(() => {
     try {
       return appStorage.getItem(`${storagePrefix}:slidesOpen`) !== "false";
@@ -281,6 +299,8 @@ export function PrDetail({
     // 書き換え後タブからの引用は原文に存在しないので、chat 側でその旨を伝える
     setQuotedFromRewritten(floatingBtn.fromBody && bodyTab === "natural");
     setFloatingBtn(null);
+    // 全画面表示のまま引用すると Chat が見えないので閉じる
+    setMobilePreview(null);
     window.getSelection()?.removeAllRanges();
   }, [floatingBtn, bodyTab]);
 
@@ -489,6 +509,33 @@ export function PrDetail({
     document.addEventListener("mouseup", onUp);
   }, []);
 
+  const mobileSectionClass = (section: MobilePreview) =>
+    `pr-detail-section mobile-drawer-section${mobilePreview === section ? " mobile-preview-open" : ""}`;
+
+  const previewHeader = (section: MobilePreview, label: string) =>
+    mobilePreview === section && (
+      <div className="mobile-preview-header">
+        <span className="mobile-preview-title">{label}</span>
+        <button
+          type="button"
+          className="mobile-preview-close"
+          onClick={() => setMobilePreview(null)}
+          aria-label="閉じる"
+        >
+          <X size={18} />
+        </button>
+      </div>
+    );
+
+  const openMobilePreview = (section: MobilePreview) => {
+    // 左ペインを隠していると全画面表示も見えないので、開き直す
+    if (!leftOpen) {
+      applyPane({ left: true, right: true });
+    }
+    setMobilePreview(section);
+    onCloseDrawer?.();
+  };
+
   const paneToggles = (
     <div className="pane-toggles">
       <button
@@ -498,7 +545,8 @@ export function PrDetail({
         aria-pressed={pane.left}
         title="変更ファイル・コメントの表示切替"
       >
-        <PanelLeft size={16} />
+        <PanelLeft size={16} className="pane-icon-wide" />
+        <FolderTree size={16} className="pane-icon-narrow" />
       </button>
       <button
         type="button"
@@ -507,7 +555,8 @@ export function PrDetail({
         aria-pressed={pane.right}
         title="Chat / Diff / Insight の表示切替"
       >
-        <PanelRight size={16} />
+        <PanelRight size={16} className="pane-icon-wide" />
+        <FileDiff size={16} className="pane-icon-narrow" />
       </button>
     </div>
   );
@@ -525,6 +574,27 @@ export function PrDetail({
         </button>
         {paneToggles}
         {active && headerPaneSlot && createPortal(paneToggles, headerPaneSlot)}
+        {active &&
+          data &&
+          drawerDetailSlot &&
+          createPortal(
+            <>
+              <h2 className="filter-drawer-title">
+                <FileText size={16} />
+                PR詳細
+              </h2>
+              <button type="button" className="filter-btn" onClick={() => openMobilePreview("slides")}>
+                スライド
+              </button>
+              <button type="button" className="filter-btn" onClick={() => openMobilePreview("body")}>
+                本文
+              </button>
+              <button type="button" className="filter-btn" onClick={() => openMobilePreview("comments")}>
+                コメント ({data.comments.length})
+              </button>
+            </>,
+            drawerDetailSlot,
+          )}
       </div>
 
       <div className={`pr-detail${pane.left ? "" : " pane-hidden"}`}>
@@ -545,7 +615,8 @@ export function PrDetail({
               </a>
             </h2>
 
-            <div className="pr-detail-section">
+            <div className={mobileSectionClass("slides")}>
+              {previewHeader("slides", "スライド")}
               <button
                 type="button"
                 className="pr-detail-accordion"
@@ -560,7 +631,7 @@ export function PrDetail({
                 {slidesOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                 スライド
               </button>
-              {slidesOpen &&
+              {isSectionContentShown(slidesOpen, mobilePreview, "slides") &&
                 (data.body ? <MarpDeck content={data.body} /> : <p className="pr-detail-empty">本文なし</p>)}
             </div>
 
@@ -607,7 +678,8 @@ export function PrDetail({
               )}
             </div>
 
-            <div className="pr-detail-section">
+            <div className={mobileSectionClass("body")}>
+              {previewHeader("body", "本文")}
               <button
                 type="button"
                 className="pr-detail-accordion"
@@ -622,7 +694,7 @@ export function PrDetail({
                 {bodyOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                 本文
               </button>
-              {bodyOpen &&
+              {isSectionContentShown(bodyOpen, mobilePreview, "body") &&
                 (data.body ? (
                   <>
                     <div className="pr-body-tabs">
@@ -667,7 +739,8 @@ export function PrDetail({
                 ))}
             </div>
 
-            <div className="pr-detail-section">
+            <div className={mobileSectionClass("comments")}>
+              {previewHeader("comments", `コメント (${data.comments.length})`)}
               <button
                 type="button"
                 className="pr-detail-accordion"
@@ -682,7 +755,7 @@ export function PrDetail({
                 {commentsOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                 コメント ({data.comments.length})
               </button>
-              {commentsOpen &&
+              {isSectionContentShown(commentsOpen, mobilePreview, "comments") &&
                 (data.comments.length > 0 ? (
                   <div ref={commentsRef} className="pr-detail-comments" onMouseUp={handleTextMouseUp}>
                     {data.comments.map((comment, i) => (
@@ -705,7 +778,8 @@ export function PrDetail({
                 ))}
             </div>
 
-            <div className="pr-detail-section">
+            {/* スマホではレビュー記録を出さない */}
+            <div className="pr-detail-section hide-on-mobile">
               <button
                 type="button"
                 className="pr-detail-accordion"
