@@ -17,18 +17,44 @@ export function formatType(reason: string): string {
   }
 }
 
-export function formatMessage(n: AppNotification): string {
+export function formatHeadline(n: AppNotification): string {
+  return `PR#${n.prNumber} ${n.prTitle}`;
+}
+
+function formatStateChange(n: AppNotification): string {
+  switch (n.prState) {
+    case "merged":
+      return "マージされました";
+    case "closed":
+      return "クローズされました";
+    default:
+      return "再オープンされました";
+  }
+}
+
+// 見出しの下に出す「何が起きたか」。コメントが取れていれば本文を優先する
+export function formatDetail(n: AppNotification): string {
+  if (n.message) {
+    return n.actor ? `@${n.actor}: ${n.message}` : n.message;
+  }
   switch (n.type) {
     case "mention":
-      if (n.message) {
-        return `PR#${n.prNumber} ${n.actor ? `@${n.actor}` : ""}: ${n.message}`;
-      }
-      return `PR#${n.prNumber}であなたがメンションされました`;
+      return "あなたがメンションされました";
+    case "team_mention":
+      return "あなたのチームがメンションされました";
     case "review_requested":
-      return `あなたがPR#${n.prNumber}のreviewerにアサインされました`;
+      return "あなたにレビューが依頼されました";
     case "assign":
-      return `あなたがPR#${n.prNumber}にアサインされました`;
+      return "あなたがアサインされました";
+    case "comment":
+      return "新しいコメントがあります";
+    case "author":
+      return "あなたのPRに動きがありました";
+    case "state_change":
+      return formatStateChange(n);
+    case "subscribed":
+      return "ウォッチ中のPRに動きがありました";
     default:
-      return `PR#${n.prNumber}: ${n.prTitle}`;
+      return "";
   }
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Eraser, CheckCircle, Trash2 } from "lucide-react";
 import type { AppNotification } from "../../types";
-import { formatMessage, formatType } from "./notification-format";
+import { formatDetail, formatHeadline, formatType } from "./notification-format";
 
 type Props = {
   open: boolean;
@@ -99,9 +99,10 @@ export function NotificationDrawer({
                   <span className="notification-type-badge">{formatType(n.type)}</span>
                   <p className="notification-message">
                     <a href={n.url} target="_blank" rel="noopener noreferrer" className="notification-link">
-                      {formatMessage(n)}
+                      {formatHeadline(n)}
                     </a>
                   </p>
+                  {formatDetail(n) && <p className="notification-detail">{formatDetail(n)}</p>}
                   <span className="notification-time">{formatTime(n.createdAt)}</span>
                 </div>
                 {tab === "active" && (
