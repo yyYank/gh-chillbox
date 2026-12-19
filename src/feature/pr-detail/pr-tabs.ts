@@ -32,6 +32,11 @@ export function tabTooltip(title: string | undefined, memo: string | undefined):
   return [title, memo && `メモ: ${memo}`].filter(Boolean).join("\n");
 }
 
+// スマホではタブのタイトルが省略されるので、押したときに番号とタイトルを全文で見せる
+export function tabToastText(prNumber: number, title: string | undefined): string {
+  return title ? `#${prNumber} ${title}` : `#${prNumber}`;
+}
+
 export function parseTabs(raw: string | null): number[] {
   if (!raw) {
     return [];

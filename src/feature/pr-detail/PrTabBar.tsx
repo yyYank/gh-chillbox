@@ -1,11 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ListX, MessagesSquare, Send, X } from "lucide-react";
-import { closeConfirmMessage, tabTooltip } from "./pr-tabs";
+import { closeConfirmMessage, tabToastText, tabTooltip } from "./pr-tabs";
+import { useIsMobile } from "./viewport";
 import { Tooltip } from "./Tooltip";
 import { BroadcastPresets } from "../chat/BroadcastPresets";
+
+// diff のファイル見出しのトーストと同じ長さだけ出す
+const TAB_TOAST_MS = 2500;
 
 type Props = {
   tabs: number[];
@@ -285,6 +290,24 @@ export function PrTabBar({
   // 5px 以上動かしたときだけドラッグにして、クリックでのタブ切り替えを妨げない
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const [dragging, setDragging] = useState(false);
+  const isMobile = useIsMobile();
+  // 続けて押したときも表示時間を数え直せるよう、押すたびに id を変える
+  const [tabToast, setTabToast] = useState<{ text: string; id: number } | null>(null);
+
+  useEffect(() => {
+    if (!tabToast) {
+      return;
+    }
+    const timer = setTimeout(() => setTabToast(null), TAB_TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [tabToast]);
+
+  const handleSelect = (prNumber: number) => {
+    onSelect(prNumber);
+    if (isMobile) {
+      setTabToast((prev) => ({ text: tabToastText(prNumber, titles[prNumber]), id: (prev?.id ?? 0) + 1 }));
+    }
+  };
 
   const handleDragEnd = (event: DragEndEvent) => {
     setDragging(false);
@@ -313,7 +336,7 @@ export function PrTabBar({
                 title={titles[n]}
                 memo={memos[n]}
                 dragging={dragging}
-                onSelect={onSelect}
+                onSelect={handleSelect}
                 onClose={onClose}
               />
             ))}
@@ -322,6 +345,13 @@ export function PrTabBar({
       </DndContext>
       <CloseClosedTabs titles={titles} onFindClosed={onFindClosed} onCloseTabs={onCloseTabs} />
       <BroadcastAsk onBroadcast={onBroadcast} />
+      {tabToast &&
+        createPortal(
+          <div key={tabToast.id} className="diff-path-toast" role="status">
+            {tabToast.text}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

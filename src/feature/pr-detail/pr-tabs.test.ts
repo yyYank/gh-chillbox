@@ -1,5 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { addTab, closeConfirmMessage, closeTab, closeTabs, moveTab, parseTabs, tabTooltip } from "./pr-tabs";
+import {
+  addTab,
+  closeConfirmMessage,
+  closeTab,
+  closeTabs,
+  moveTab,
+  parseTabs,
+  tabTooltip,
+  tabToastText,
+} from "./pr-tabs";
 
 describe("moveTab", () => {
   it("右へドラッグするとドロップ先の位置に移る", () => {
@@ -95,5 +104,15 @@ describe("closeTabs", () => {
 describe("closeConfirmMessage", () => {
   it("閉じるタブの件数を入れた確認文を返す", () => {
     expect(closeConfirmMessage(3)).toBe("close・merge 済みの PR 3件のタブを閉じます");
+  });
+});
+
+describe("tabToastText", () => {
+  it("タイトルがあるときは PR 番号とタイトルを並べて出す", () => {
+    expect(tabToastText(42, "ログイン画面を直す")).toBe("#42 ログイン画面を直す");
+  });
+
+  it("タイトルを読み込む前は PR 番号だけを出す", () => {
+    expect(tabToastText(42, undefined)).toBe("#42");
   });
 });
