@@ -465,19 +465,20 @@ export function App() {
           <img src={headerLogoDark} alt="ChillBox" height={24} className="header-logo header-logo-dark" />
           <img src={headerIcon} alt="" width={28} height={28} className="header-icon header-icon-light" />
           <img src={headerIconDark} alt="" width={28} height={28} className="header-icon header-icon-dark" />
-          {prTitle && selectedPr !== null && (
-            <span className="header-pr-title">
-              {prTitle.replace(/ #\d+$/, "")}{" "}
-              <a
-                href={`https://github.com/${repo.trim()}/pull/${selectedPr}/changes`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                #{selectedPr}
-              </a>
-            </span>
-          )}
         </h1>
+        {/* モバイルではヘッダの一番上に1行で出し、長いタイトルは横スクロールさせる */}
+        {prTitle && selectedPr !== null && (
+          <span className="header-pr-title">
+            {prTitle.replace(/ #\d+$/, "")}{" "}
+            <a
+              href={`https://github.com/${repo.trim()}/pull/${selectedPr}/changes`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              #{selectedPr}
+            </a>
+          </span>
+        )}
         <div className="header-actions">
           {/* 一覧画面のモバイル表示ではサイドドロワーへ移す */}
           <a className={`theme-toggle${drawerItemClass}`} href="/overview" title="レビュー時間">

@@ -170,6 +170,9 @@ body {
 
 .header-pr-title {
   margin-left: 12px;
+  margin-right: auto;
+  font-family: "Outfit", sans-serif;
+  letter-spacing: -0.02em;
   font-size: 14px;
   font-weight: 500;
   color: var(--muted);
@@ -514,6 +517,16 @@ th.col-rank {
   }
   .sticky-header {
     padding: 12px 0 8px;
+  }
+  .header {
+    flex-wrap: wrap;
+  }
+  .header-pr-title {
+    order: -1;
+    flex-basis: 100%;
+    margin: 0 0 8px;
+    white-space: nowrap;
+    overflow-x: auto;
   }
   :root .header h1 .header-logo {
     display: none;
