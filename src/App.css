@@ -339,7 +339,8 @@ body {
 .filter-menu-btn,
 .filter-drawer-title,
 .filter-drawer-only,
-.settings-drawer {
+.settings-drawer,
+.header-pane-slot {
   display: none;
 }
 
@@ -566,8 +567,13 @@ th.col-rank {
   .filter-bar-open {
     transform: translateX(0);
   }
-  .settings-drawer {
+  .settings-drawer,
+  .header-pane-slot {
     display: flex;
+  }
+  /* ペイン切替はヘッダへ移すので、ツールバー側は隠す */
+  .pane-toolbar .pane-toggles {
+    display: none;
   }
   .filter-drawer-title {
     display: flex;

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { marked } from "marked";
 import { ArrowLeft, ChevronDown, ChevronRight, MessageSquareQuote, PanelLeft, PanelRight } from "lucide-react";
 import { FileTree } from "./FileTree";
@@ -96,6 +97,8 @@ type Props = {
   toolbarHidden?: boolean;
   // タブで裏に回っているときは false。ページタイトルの更新をやめる
   active?: boolean;
+  // モバイルでペイン切替を出すヘッダ内の置き場所
+  headerPaneSlot?: HTMLElement | null;
 };
 
 export function PrDetail({
@@ -106,6 +109,7 @@ export function PrDetail({
   onLoaded,
   toolbarHidden = false,
   active = true,
+  headerPaneSlot = null,
 }: Props) {
   const storagePrefix = `gh-chillbox:${repo}:${prNumber}`;
   const [data, setData] = useState<PrDetailData | null>(null);
@@ -517,6 +521,7 @@ export function PrDetail({
           一覧に戻る
         </button>
         {paneToggles}
+        {active && headerPaneSlot && createPortal(paneToggles, headerPaneSlot)}
       </div>
 
       <div className={`pr-detail${pane.left ? "" : " pane-hidden"}`}>

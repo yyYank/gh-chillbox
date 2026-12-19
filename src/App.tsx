@@ -107,6 +107,7 @@ export function App() {
   } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  const [headerPaneSlot, setHeaderPaneSlot] = useState<HTMLDivElement | null>(null);
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [prTitle, setPrTitle] = useState<string | null>(null);
   const [headerCollapsed, setHeaderCollapsed] = useState(loadHeaderCollapsed);
@@ -495,6 +496,8 @@ export function App() {
           </span>
         )}
         <div className="header-actions">
+          {/* PR詳細のモバイル表示では、ここにペイン切替が入る */}
+          {selectedPr !== null && <div className="header-pane-slot" ref={setHeaderPaneSlot} />}
           {/* モバイル表示ではサイドドロワーへ移す */}
           <a className="theme-toggle in-filter-drawer" href="/overview" title="レビュー時間">
             <Timer size={18} />
@@ -629,6 +632,7 @@ export function App() {
               onLoaded={(title) => handleTabLoaded(n, title)}
               toolbarHidden={headerRowsHidden}
               active={n === selectedPr}
+              headerPaneSlot={headerPaneSlot}
             />
           </div>
         ))}
