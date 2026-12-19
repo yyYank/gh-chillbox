@@ -606,7 +606,8 @@ th.col-rank {
     color: var(--text-muted);
     text-decoration: none;
   }
-  .header-actions .in-filter-drawer {
+  .header-actions .in-filter-drawer,
+  .header-actions .hide-on-mobile {
     display: none;
   }
 

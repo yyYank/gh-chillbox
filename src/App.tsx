@@ -513,9 +513,10 @@ export function App() {
             <Bell size={18} />
             {unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}
           </button>
+          {/* PR詳細のモバイル表示では更新ボタンを出さない */}
           <button
             type="button"
-            className="refresh-btn"
+            className={`refresh-btn${selectedPr !== null ? " hide-on-mobile" : ""}`}
             onClick={() => {
               fetchPrs();
               fetchNotifications();
