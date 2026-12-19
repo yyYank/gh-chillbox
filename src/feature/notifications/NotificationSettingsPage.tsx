@@ -14,6 +14,17 @@ function loadDisabledTypes(): Set<string> {
 
 export function NotificationSettingsPage() {
   const [disabled, setDisabled] = useState<Set<string>>(loadDisabledTypes);
+  const [openHelp, setOpenHelp] = useState<Set<string>>(new Set());
+
+  const toggleHelp = (key: string) => {
+    const next = new Set(openHelp);
+    if (next.has(key)) {
+      next.delete(key);
+    } else {
+      next.add(key);
+    }
+    setOpenHelp(next);
+  };
 
   useEffect(() => {
     applyStoredTheme();
@@ -42,9 +53,16 @@ export function NotificationSettingsPage() {
               <input type="checkbox" checked={!disabled.has(c.key)} onChange={() => toggle(c.key)} />
               {c.label}
             </label>
-            <span className="notification-settings-help" role="img" title={c.description} aria-label={c.description}>
+            <button
+              type="button"
+              className="notification-settings-help"
+              aria-label={`${c.label}の説明`}
+              aria-expanded={openHelp.has(c.key)}
+              onClick={() => toggleHelp(c.key)}
+            >
               ?
-            </span>
+            </button>
+            {openHelp.has(c.key) && <p className="notification-settings-description">{c.description}</p>}
           </li>
         ))}
       </ul>

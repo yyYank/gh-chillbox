@@ -4219,8 +4219,16 @@ tr:hover .memo-view-empty {
 
 .notification-settings-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.notification-settings-description {
+  flex-basis: 100%;
+  margin: 0 0 0 24px;
+  font-size: 13px;
+  opacity: 0.8;
 }
 
 .notification-settings-help {
@@ -4232,6 +4240,9 @@ tr:hover .memo-view-empty {
   border: 1px solid currentColor;
   border-radius: 50%;
   font-size: 11px;
+  padding: 0;
+  background: none;
+  color: inherit;
   opacity: 0.6;
-  cursor: help;
+  cursor: pointer;
 }
