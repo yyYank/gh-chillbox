@@ -614,6 +614,24 @@ th.col-rank {
     font-size: 14px;
     cursor: pointer;
   }
+  /* ファイル見出しのパスを広く見せるため、Viewed はチェックだけにする */
+  .diff-file-header .diff-viewed {
+    padding-left: 8px;
+  }
+  .diff-viewed .diff-viewed-label {
+    display: none;
+  }
+  .diff-viewed .diff-viewed-toggle {
+    padding: 2px 4px;
+  }
+  /* 「Changed since last view」は文字を隠し、小さな点の印にする */
+  .diff-viewed .diff-viewed-dismissed {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    font-size: 0;
+  }
   .drawer-diff-filter {
     display: flex;
     flex-direction: column;
@@ -1588,6 +1606,22 @@ tr:hover .memo-view-empty {
     position: static;
     height: 75vh;
     margin-top: 16px;
+  }
+  /* Diff は画面の左右の余白と枠線をなくし、横幅いっぱいに使う */
+  .pr-detail-layout .right-pane {
+    margin-left: -12px;
+    margin-right: -12px;
+    border-left: none;
+    border-right: none;
+    border-radius: 0;
+  }
+  .diff-panel .diff-panel-content {
+    padding: 12px 0;
+  }
+  .diff-panel .diff-file {
+    border-left: none;
+    border-right: none;
+    border-radius: 0;
   }
 }
 
