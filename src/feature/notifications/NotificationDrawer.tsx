@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Eraser, CheckCircle, Trash2 } from "lucide-react";
 import type { AppNotification } from "../../types";
+import { renderGithubCommentHtml } from "../pr-detail/attachment-media";
 import { formatDetail, formatHeadline, formatType } from "./notification-format";
 
 type Props = {
@@ -33,6 +34,39 @@ function formatTime(iso: string): string {
   return `${diffDay}日前`;
 }
 
+function formatPrState(state: AppNotification["prState"]): string {
+  switch (state) {
+    case "merged":
+      return "マージ済み";
+    case "closed":
+      return "クローズ済み";
+    default:
+      return "オープン";
+  }
+}
+
+function NotificationPreview({ n }: { n: AppNotification }) {
+  return (
+    <div className="notification-preview">
+      <div className="notification-preview-meta">
+        <span className={`notification-preview-state state-${n.prState ?? "open"}`}>{formatPrState(n.prState)}</span>
+        {n.actor && <span className="notification-preview-actor">@{n.actor}</span>}
+      </div>
+      {n.message ? (
+        <div
+          className="notification-preview-body markdown-body"
+          dangerouslySetInnerHTML={{ __html: renderGithubCommentHtml(n.message) }}
+        />
+      ) : (
+        <p className="notification-preview-body">{formatDetail(n)}</p>
+      )}
+      <a href={n.url} target="_blank" rel="noopener noreferrer" className="notification-preview-github">
+        GitHubで開く
+      </a>
+    </div>
+  );
+}
+
 export function NotificationDrawer({
   open,
   onClose,
@@ -44,6 +78,19 @@ export function NotificationDrawer({
   onMarkRead,
 }: Props) {
   const [tab, setTab] = useState<"active" | "dismissed">("active");
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  // 通知を押すと通知欄の中でプレビューを開く。開いた通知は読んだものとして扱う
+  const togglePreview = (n: AppNotification) => {
+    if (openId === n.id) {
+      setOpenId(null);
+      return;
+    }
+    setOpenId(n.id);
+    if (!readIds.has(n.id)) {
+      onMarkRead(n.id);
+    }
+  };
 
   const items = tab === "active" ? active : dismissed;
   const closedCount = active.filter((n) => n.prState === "closed" || n.prState === "merged").length;
@@ -93,16 +140,23 @@ export function NotificationDrawer({
           )}
           {items.map((n) => {
             const isRead = readIds.has(n.id);
+            const isOpen = openId === n.id;
             return (
               <div key={n.id} className={`notification-item ${!isRead && tab === "active" ? "unread" : ""}`}>
                 <div className="notification-content">
                   <span className="notification-type-badge">{formatType(n.type)}</span>
                   <p className="notification-message">
-                    <a href={n.url} target="_blank" rel="noopener noreferrer" className="notification-link">
+                    <button
+                      type="button"
+                      className="notification-open-btn notification-link"
+                      aria-expanded={isOpen}
+                      onClick={() => togglePreview(n)}
+                    >
                       {formatHeadline(n)}
-                    </a>
+                    </button>
                   </p>
-                  {formatDetail(n) && <p className="notification-detail">{formatDetail(n)}</p>}
+                  {!isOpen && formatDetail(n) && <p className="notification-detail">{formatDetail(n)}</p>}
+                  {isOpen && <NotificationPreview n={n} />}
                   <span className="notification-time">{formatTime(n.createdAt)}</span>
                 </div>
                 {tab === "active" && (

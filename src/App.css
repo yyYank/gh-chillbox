@@ -1023,6 +1023,49 @@ th.col-rank {
   text-decoration: underline;
 }
 
+.notification-open-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notification-preview {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.8rem;
+}
+
+.notification-preview-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+  color: var(--text-muted);
+}
+
+.notification-preview-state {
+  padding: 0 6px;
+  border-radius: 10px;
+  border: 1px solid currentColor;
+}
+
+.notification-preview-body {
+  max-height: 320px;
+  overflow: auto;
+  word-break: break-word;
+}
+
+.notification-preview-github {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--accent);
+}
+
 .notification-detail {
   font-size: 0.8rem;
   line-height: 1.5;
