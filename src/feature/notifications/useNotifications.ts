@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import type { AppNotification } from "../../types";
 import { appStorage } from "../../app-storage";
+import { DISABLED_TYPES_KEY, filterVisibleNotifications } from "./notification-settings";
 
 const NOTIFICATIONS_KEY = "gh-chillbox:notifications";
 const DISMISSED_KEY = "gh-chillbox:notifications-dismissed";
@@ -29,6 +30,7 @@ export function useNotifications(repo: string) {
   );
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set(loadJson<string[]>(DISMISSED_KEY, [])));
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set(loadJson<string[]>(READ_KEY, [])));
+  const [disabledTypes] = useState<Set<string>>(() => new Set(loadJson<string[]>(DISABLED_TYPES_KEY, [])));
   const [loading, setLoading] = useState(false);
 
   const fetchNotifications = useCallback(async () => {
@@ -100,8 +102,10 @@ export function useNotifications(repo: string) {
     });
   }, []);
 
-  const active = notifications.filter((n) => !dismissedIds.has(n.id));
-  const dismissed = notifications.filter((n) => dismissedIds.has(n.id));
+  // 設定でオフにした種類は通知欄に出さず、未読数にも数えない
+  const visible = filterVisibleNotifications(notifications, disabledTypes);
+  const active = visible.filter((n) => !dismissedIds.has(n.id));
+  const dismissed = visible.filter((n) => dismissedIds.has(n.id));
   const unreadCount = active.filter((n) => !readIds.has(n.id)).length;
 
   return {

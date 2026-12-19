@@ -1,0 +1,51 @@
+import { useEffect, useState } from "react";
+import { appStorage } from "../../app-storage";
+import { applyStoredTheme } from "../../stored-theme";
+import { DISABLED_TYPES_KEY, NOTIFICATION_CATEGORIES } from "./notification-settings";
+
+function loadDisabledTypes(): Set<string> {
+  try {
+    const raw = appStorage.getItem(DISABLED_TYPES_KEY);
+    return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function NotificationSettingsPage() {
+  const [disabled, setDisabled] = useState<Set<string>>(loadDisabledTypes);
+
+  useEffect(() => {
+    applyStoredTheme();
+    document.title = "通知設定 - ChillBox";
+  }, []);
+
+  const toggle = (key: string) => {
+    const next = new Set(disabled);
+    if (next.has(key)) {
+      next.delete(key);
+    } else {
+      next.add(key);
+    }
+    appStorage.setItem(DISABLED_TYPES_KEY, JSON.stringify([...next]));
+    setDisabled(next);
+  };
+
+  return (
+    <div className="overview">
+      <h2 className="overview-title">通知設定</h2>
+      <p>オフにした種類の通知は、通知欄に表示されず未読数にも数えません。</p>
+      <ul className="notification-settings-list">
+        {NOTIFICATION_CATEGORIES.map((c) => (
+          <li key={c.key}>
+            <label>
+              <input type="checkbox" checked={!disabled.has(c.key)} onChange={() => toggle(c.key)} />
+              {c.label}
+            </label>
+          </li>
+        ))}
+      </ul>
+      <a href="/">戻る</a>
+    </div>
+  );
+}

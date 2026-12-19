@@ -456,6 +456,9 @@ export function App() {
       <a className="filter-btn filter-drawer-only" href="/overview">
         レビュー時間
       </a>
+      <a className="filter-btn filter-drawer-only" href="/settings">
+        通知設定
+      </a>
       <button
         type="button"
         className="filter-btn filter-drawer-only"
