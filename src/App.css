@@ -579,6 +579,40 @@ th.col-rank {
   .diff-filter-bar .diff-filter-input-wrap {
     display: none;
   }
+  .diff-filter-active {
+    display: inline-flex;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px 2px 8px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    color: var(--accent);
+    font-size: 12px;
+  }
+  /* 条件は省略せず、長いときは横スクロールで読む */
+  .diff-filter-active-terms {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    gap: 8px;
+    white-space: nowrap;
+    overflow-x: auto;
+  }
+  .diff-filter-active-term {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .diff-filter-clear {
+    padding: 0 6px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
   .drawer-diff-filter {
     display: flex;
     flex-direction: column;
@@ -2007,6 +2041,10 @@ tr:hover .memo-view-empty {
   background: var(--surface);
   flex-shrink: 0;
   align-items: center;
+}
+
+.diff-filter-active {
+  display: none;
 }
 
 .diff-filter-input-wrap {

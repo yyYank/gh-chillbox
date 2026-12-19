@@ -294,6 +294,36 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
     <div className="diff-panel">
       <div className="diff-filter-bar">
         {filterInputs}
+        {/* モバイルでは入力欄がドロワーにあるので、絞り込み中の条件をここに出す */}
+        {(pathQuery || textQuery) && (
+          <span className="diff-filter-active">
+            <span className="diff-filter-active-terms">
+              {pathQuery && (
+                <span className="diff-filter-active-term">
+                  <FolderOpen size={12} />
+                  {pathQuery}
+                </span>
+              )}
+              {textQuery && (
+                <span className="diff-filter-active-term">
+                  <Search size={12} />
+                  {textQuery}
+                </span>
+              )}
+            </span>
+            <button
+              type="button"
+              className="diff-filter-clear"
+              onClick={() => {
+                setPathQuery("");
+                setTextQuery("");
+              }}
+              aria-label="絞り込みを解除"
+            >
+              ×
+            </button>
+          </span>
+        )}
         {drawerSlot &&
           createPortal(
             <>
