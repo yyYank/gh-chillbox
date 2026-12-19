@@ -580,7 +580,7 @@ th.col-rank {
   .diff-filter-bar .diff-font-size {
     display: none;
   }
-  .diff-filter-active {
+  .diff-filter-bar .diff-filter-active {
     display: inline-flex;
     flex: 1;
     min-width: 0;
