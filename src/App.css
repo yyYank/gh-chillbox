@@ -4216,3 +4216,22 @@ tr:hover .memo-view-empty {
   gap: 8px;
   cursor: pointer;
 }
+
+.notification-settings-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notification-settings-help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 11px;
+  opacity: 0.6;
+  cursor: help;
+}

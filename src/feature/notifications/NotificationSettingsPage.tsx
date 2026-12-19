@@ -42,6 +42,9 @@ export function NotificationSettingsPage() {
               <input type="checkbox" checked={!disabled.has(c.key)} onChange={() => toggle(c.key)} />
               {c.label}
             </label>
+            <span className="notification-settings-help" title={c.description} aria-label={c.description}>
+              ?
+            </span>
           </li>
         ))}
       </ul>
