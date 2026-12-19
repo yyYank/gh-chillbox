@@ -1,21 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
-import { appStorage } from "../../app-storage";
+import { applyStoredTheme } from "../../stored-theme";
 import { ActivityHistory } from "../review-activity/ActivityHistory";
 import type { Activity } from "../review-activity/review-activity";
 import { formatDuration } from "../review-activity/review-activity";
 import { type OverviewRow, summarizeOverview } from "./overview";
 import { copyText, downloadText, toMarkdown, toTsv } from "./overview-export";
-
-function applyStoredTheme() {
-  const stored = appStorage.getItem("gh-chillbox:theme");
-  const theme =
-    stored === "light" || stored === "dark"
-      ? stored
-      : window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light";
-  document.documentElement.setAttribute("data-theme", theme);
-}
 
 const rowKey = (r: OverviewRow) => `${r.repo}:${r.number}`;
 
