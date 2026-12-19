@@ -11,12 +11,14 @@ import { countViewed, resolveCollapsed, type FoldRecords, type ViewedStates } fr
 import { languageFromPath, highlightLine } from "./diff-highlight";
 import { stepFontSize, parseFontSize } from "./diff-font-size";
 import { isMarkdown } from "./diff-markdown";
+import { headerClickAction } from "./diff-header-click";
 import { MarkdownPreview } from "./MarkdownPreview";
 import { MarpPreview } from "./MarpPreview";
 import { clickLine, isLineSelected, selectionRange, type LineSelection } from "./diff-line-selection";
 import { appStorage } from "../../app-storage";
 
 const FONT_SIZE_STORAGE_KEY = "gh-chillbox:diff-font-size";
+const PATH_TOAST_MS = 2500;
 
 type Props = {
   repo: string;
@@ -67,6 +69,8 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
     [foldRecords, pullRequestId, viewedStates],
   );
   const [mdModes, setMdModes] = useState<Map<string, MdMode>>(new Map());
+  // 続けて押したときも表示時間を数え直せるよう、押すたびに id を変える
+  const [pathToast, setPathToast] = useState<{ path: string; id: number } | null>(null);
   const [fontSize, setFontSize] = useState(() => {
     try {
       return parseFontSize(appStorage.getItem(FONT_SIZE_STORAGE_KEY));
@@ -87,6 +91,22 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
     setPending(null);
     setLineSelection(null);
   }, [repo, prNumber]);
+
+  useEffect(() => {
+    if (!pathToast) {
+      return;
+    }
+    const timer = setTimeout(() => setPathToast(null), PATH_TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [pathToast]);
+
+  const handleFileHeaderClick = (path: string) => {
+    if (headerClickAction(window.innerWidth) === "toast") {
+      setPathToast((prev) => ({ path, id: (prev?.id ?? 0) + 1 }));
+      return;
+    }
+    onFileHeaderClick?.(path);
+  };
 
   const handleAppend = useCallback(
     (anchor: ThreadAnchor, msg: ThreadMessage) => {
@@ -385,9 +405,7 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
                 <div
                   className="diff-file-header"
                   data-file-header={file.path}
-                  onClick={() => {
-                    onFileHeaderClick?.(file.path);
-                  }}
+                  onClick={() => handleFileHeaderClick(file.path)}
                 >
                   <button
                     type="button"
@@ -516,6 +534,13 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
           })
         )}
       </div>
+      {pathToast &&
+        createPortal(
+          <div key={pathToast.id} className="diff-path-toast" role="status">
+            {pathToast.path}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

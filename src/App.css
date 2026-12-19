@@ -2398,6 +2398,26 @@ tr:hover .memo-view-empty {
   color: var(--text-muted);
   white-space: nowrap;
 }
+/* スマホ幅でファイル見出しを押したときに、省略されたパスを全文で見せる */
+.diff-path-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--context-shadow);
+  font-family: "SF Mono", "Fira Code", "Fira Mono", monospace;
+  font-size: 0.8rem;
+  word-break: break-all;
+  z-index: 1100;
+  pointer-events: none;
+}
 .diff-font-size {
   display: inline-flex;
   align-items: center;
