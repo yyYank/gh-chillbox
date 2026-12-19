@@ -20,6 +20,7 @@ import { UPLOAD_DIR, imagePromptParts, saveUploadedImage } from "./chat/chat-ima
 import { prListArgs } from "./pr-list/pr-list-args";
 import { createKvStore } from "./store/kv-store";
 import { activityKey, appendActivity, isActivityKind, parseActivities } from "./review-activity/review-activity";
+import { latestCommentPath } from "./notifications/latest-comment";
 
 const execFileAsync = promisify(execFile);
 
@@ -76,20 +77,20 @@ app.get("/notifications", async (c) => {
         let actor = "";
         let url = `https://github.com/${repo}/pull/${prNumber}`;
 
-        if (n.reason === "mention" && n.subject.latest_comment_url) {
+        const commentPath = latestCommentPath(n.subject);
+        if (commentPath) {
           try {
-            const commentUrl = n.subject.latest_comment_url.replace("https://api.github.com/", "");
             const { stdout: cStdout } = await execFileAsync("gh", [
               "api",
-              commentUrl,
+              commentPath,
               "--jq",
-              "{body: .body, login: .user.login, id: .id}",
+              "{body: .body, login: .user.login, html_url: .html_url}",
             ]);
             const comment = JSON.parse(cStdout);
             message = (comment.body || "").slice(0, 200);
             actor = comment.login || "";
-            if (comment.id) {
-              url = `https://github.com/${repo}/pull/${prNumber}#issuecomment-${comment.id}`;
+            if (comment.html_url) {
+              url = comment.html_url;
             }
           } catch {
             // ignore comment fetch errors
