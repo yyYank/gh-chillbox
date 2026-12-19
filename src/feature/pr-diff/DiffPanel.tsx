@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Search, FolderOpen, FileText, ChevronDown, ChevronRight, MessageSquarePlus } from "lucide-react";
+import { Search, FolderOpen, FileText, ChevronDown, ChevronRight, MessageSquarePlus, Type } from "lucide-react";
 import { filterDiffFiles, type DiffFileEntry } from "./diff-filters";
 import { parseDiff } from "./diff-parse";
 import { buildThreadAnchor, lineLabel, type ThreadAnchor, type ThreadMessage } from "./diff-threads";
@@ -354,6 +354,11 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
                 Diff絞り込み
               </h2>
               <div className="drawer-diff-filter">{filterInputs}</div>
+              <h2 className="filter-drawer-title">
+                <Type size={16} />
+                文字サイズ
+              </h2>
+              <div className="drawer-diff-filter">{fontSizeControls}</div>
             </>,
             drawerSlot,
           )}

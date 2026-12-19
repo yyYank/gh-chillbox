@@ -575,8 +575,9 @@ th.col-rank {
   .pane-toolbar .pane-toggles {
     display: none;
   }
-  /* diff の絞り込み欄はサイドドロワーへ移すので、diff 画面側は隠す */
-  .diff-filter-bar .diff-filter-input-wrap {
+  /* diff の絞り込み欄と文字サイズはサイドドロワーへ移すので、diff 画面側は隠す */
+  .diff-filter-bar .diff-filter-input-wrap,
+  .diff-filter-bar .diff-font-size {
     display: none;
   }
   .diff-filter-active {
