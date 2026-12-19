@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { marked } from "marked";
 import { ChevronDown, ChevronRight, MessageSquareQuote, X } from "lucide-react";
 import { FileTree } from "./FileTree";
+import { AuthorAvatar } from "../pull-requests/AuthorAvatar";
 import { PrDetailDesktopToolbar, PrDetailMobileControls } from "./PrDetailControls";
 import { useIsMobile } from "./viewport";
 import { toggleFolderSelection } from "./file-tree";
@@ -705,7 +706,10 @@ export function PrDetail({
                     {data.comments.map((comment, i) => (
                       <div key={i} className="pr-comment">
                         <div className="pr-comment-header">
-                          <span className="pr-comment-author">{comment.author.login}</span>
+                          <span className="pr-comment-author">
+                            <AuthorAvatar login={comment.author.login} />
+                            {comment.author.login}
+                          </span>
                           <span className="pr-comment-date">{new Date(comment.createdAt).toLocaleString("ja-JP")}</span>
                         </div>
                         <div
