@@ -87,7 +87,7 @@ app.get("/notifications", async (c) => {
               "{body: .body, login: .user.login, html_url: .html_url}",
             ]);
             const comment = JSON.parse(cStdout);
-            message = (comment.body || "").slice(0, 200);
+            message = comment.body || "";
             actor = comment.login || "";
             if (comment.html_url) {
               url = comment.html_url;
