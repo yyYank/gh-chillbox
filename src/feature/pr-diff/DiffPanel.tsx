@@ -429,7 +429,7 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
                           checked={viewedStates[file.path] === "VIEWED"}
                           onChange={(e) => toggleViewed(file.path, e.target.checked)}
                         />
-                        Viewed
+                        <span className="diff-viewed-label">Viewed</span>
                       </label>
                     </span>
                   )}
