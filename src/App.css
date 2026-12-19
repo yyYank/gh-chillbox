@@ -2401,9 +2401,9 @@ tr:hover .memo-view-empty {
 /* スマホ幅でファイル見出しを押したときに、省略されたパスを全文で見せる */
 .diff-path-toast {
   position: fixed;
+  top: 50%;
   left: 50%;
-  bottom: 24px;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   width: max-content;
   max-width: calc(100vw - 32px);
   padding: 10px 14px;
