@@ -473,7 +473,7 @@ export function App() {
             type="button"
             className="filter-menu-btn"
             onClick={() => setFilterDrawerOpen(true)}
-            aria-label="メニューを開く"
+            aria-label={selectedPr === null ? "フィルタを開く" : "メニューを開く"}
           >
             <Menu size={20} />
           </button>
