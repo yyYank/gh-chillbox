@@ -10,7 +10,7 @@ import { isSectionContentShown, type MobilePreview } from "./mobile-preview";
 import { ChatPanel } from "../chat/ChatPanel";
 import { DiffPanel } from "../pr-diff/DiffPanel";
 import { MarpDeck } from "../pr-diff/MarpPreview";
-import { embedAttachmentMedia } from "./attachment-media";
+import { embedAttachmentMedia, proxyImageUrls, renderGithubCommentHtml } from "./attachment-media";
 import { renderMarkdown } from "../markdown/safe-html";
 import { renderMermaidBlocks } from "../mermaid/render-mermaid";
 import { ChangeSurface } from "../insights/change-surface/ChangeSurface";
@@ -28,21 +28,6 @@ marked.setOptions({ gfm: true, breaks: true });
 
 function escapeHtml(text: string) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-const GITHUB_IMAGE_HOSTS = [
-  "https://user-images.githubusercontent.com/",
-  "https://private-user-images.githubusercontent.com/",
-  "https://github.com/user-attachments/assets/",
-];
-
-function proxyImageUrls(html: string): string {
-  return html.replace(/<img\s+([^>]*?)src="(https:\/\/[^"]+)"([^>]*?)>/g, (_match, before, src, after) => {
-    if (GITHUB_IMAGE_HOSTS.some((h) => src.startsWith(h))) {
-      return `<img ${before}src="/api/image-proxy?url=${encodeURIComponent(src)}"${after}>`;
-    }
-    return _match;
-  });
 }
 
 const renderer = new marked.Renderer();
@@ -715,7 +700,7 @@ export function PrDetail({
                         <div
                           className="pr-comment-body markdown-body"
                           dangerouslySetInnerHTML={{
-                            __html: embedAttachmentMedia(proxyImageUrls(renderMarkdown(comment.body))),
+                            __html: renderGithubCommentHtml(comment.body),
                           }}
                         />
                       </div>
