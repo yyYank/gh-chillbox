@@ -482,6 +482,29 @@ export function PrDetail({
     document.addEventListener("mouseup", onUp);
   }, []);
 
+  const paneToggles = (
+    <div className="pane-toggles">
+      <button
+        type="button"
+        className={`pane-toggle${pane.left ? " active" : ""}`}
+        onClick={() => applyPane(toggleLeft(pane))}
+        aria-pressed={pane.left}
+        title="変更ファイル・コメントの表示切替"
+      >
+        <PanelLeft size={16} />
+      </button>
+      <button
+        type="button"
+        className={`pane-toggle${pane.right ? " active" : ""}`}
+        onClick={() => applyPane(toggleRight(pane))}
+        aria-pressed={pane.right}
+        title="Chat / Diff / Insight の表示切替"
+      >
+        <PanelRight size={16} />
+      </button>
+    </div>
+  );
+
   return (
     <div
       className={`pr-detail-layout${hasChat ? " has-chat" : ""}`}
@@ -493,26 +516,7 @@ export function PrDetail({
           <ArrowLeft size={16} />
           一覧に戻る
         </button>
-        <div className="pane-toggles">
-          <button
-            type="button"
-            className={`pane-toggle${pane.left ? " active" : ""}`}
-            onClick={() => applyPane(toggleLeft(pane))}
-            aria-pressed={pane.left}
-            title="変更ファイル・コメントの表示切替"
-          >
-            <PanelLeft size={16} />
-          </button>
-          <button
-            type="button"
-            className={`pane-toggle${pane.right ? " active" : ""}`}
-            onClick={() => applyPane(toggleRight(pane))}
-            aria-pressed={pane.right}
-            title="Chat / Diff / Insight の表示切替"
-          >
-            <PanelRight size={16} />
-          </button>
-        </div>
+        {paneToggles}
       </div>
 
       <div className={`pr-detail${pane.left ? "" : " pane-hidden"}`}>
