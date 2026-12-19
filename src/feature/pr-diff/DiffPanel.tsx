@@ -265,6 +265,28 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
     return <div className="diff-panel-status">差分なし</div>;
   }
 
+  const fontSizeControls = (
+    <span className="diff-font-size">
+      <button
+        type="button"
+        className="diff-font-size-btn"
+        onClick={() => changeFontSize(-1)}
+        title="コードの文字を小さくする"
+      >
+        A-
+      </button>
+      <span className="diff-font-size-value">{fontSize}px</span>
+      <button
+        type="button"
+        className="diff-font-size-btn"
+        onClick={() => changeFontSize(1)}
+        title="コードの文字を大きくする"
+      >
+        A+
+      </button>
+    </span>
+  );
+
   const filterInputs = (
     <>
       <div className="diff-filter-input-wrap">
@@ -344,25 +366,7 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
             {viewedCount.viewed} / {viewedCount.total} files viewed
           </span>
         )}
-        <span className="diff-font-size">
-          <button
-            type="button"
-            className="diff-font-size-btn"
-            onClick={() => changeFontSize(-1)}
-            title="コードの文字を小さくする"
-          >
-            A-
-          </button>
-          <span className="diff-font-size-value">{fontSize}px</span>
-          <button
-            type="button"
-            className="diff-font-size-btn"
-            onClick={() => changeFontSize(1)}
-            title="コードの文字を大きくする"
-          >
-            A+
-          </button>
-        </span>
+        {fontSizeControls}
       </div>
 
       <div className="diff-panel-content">
