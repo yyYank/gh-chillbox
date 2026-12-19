@@ -99,6 +99,8 @@ type Props = {
   active?: boolean;
   // モバイルでペイン切替を出すヘッダ内の置き場所
   headerPaneSlot?: HTMLElement | null;
+  // モバイルで diff の絞り込み欄を出すサイドドロワー内の置き場所
+  drawerDiffSlot?: HTMLElement | null;
 };
 
 export function PrDetail({
@@ -110,6 +112,7 @@ export function PrDetail({
   toolbarHidden = false,
   active = true,
   headerPaneSlot = null,
+  drawerDiffSlot = null,
 }: Props) {
   const storagePrefix = `gh-chillbox:${repo}:${prNumber}`;
   const [data, setData] = useState<PrDetailData | null>(null);
@@ -812,6 +815,7 @@ export function PrDetail({
               prTitle={data?.title ?? ""}
               prBody={data?.body ?? ""}
               onFileHeaderClick={handleDiffFileHeaderClick}
+              drawerSlot={active ? drawerDiffSlot : null}
             />
           ) : (
             <div className="insight-panel">

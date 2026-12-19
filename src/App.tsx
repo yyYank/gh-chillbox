@@ -108,6 +108,7 @@ export function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [headerPaneSlot, setHeaderPaneSlot] = useState<HTMLDivElement | null>(null);
+  const [drawerDiffSlot, setDrawerDiffSlot] = useState<HTMLDivElement | null>(null);
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [prTitle, setPrTitle] = useState<string | null>(null);
   const [headerCollapsed, setHeaderCollapsed] = useState(loadHeaderCollapsed);
@@ -616,6 +617,8 @@ export function App() {
             <div className="drawer-overlay" onClick={() => setFilterDrawerOpen(false)} role="presentation" />
           )}
           <div className={`filter-bar settings-drawer${filterDrawerOpen ? " filter-bar-open" : ""}`}>
+            {/* Diff タブを開いているときは、ここに diff の絞り込み欄が入る */}
+            <div ref={setDrawerDiffSlot} />
             {settingsDrawerItems}
           </div>
         </>
@@ -634,6 +637,7 @@ export function App() {
               toolbarHidden={headerRowsHidden}
               active={n === selectedPr}
               headerPaneSlot={headerPaneSlot}
+              drawerDiffSlot={drawerDiffSlot}
             />
           </div>
         ))}

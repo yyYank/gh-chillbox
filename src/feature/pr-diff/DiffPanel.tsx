@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect, useMemo, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { Search, FolderOpen, FileText, ChevronDown, ChevronRight, MessageSquarePlus } from "lucide-react";
 import { filterDiffFiles, type DiffFileEntry } from "./diff-filters";
 import { parseDiff } from "./diff-parse";
@@ -23,6 +24,8 @@ type Props = {
   prTitle?: string;
   prBody?: string;
   onFileHeaderClick?: (path: string) => void;
+  // モバイルで絞り込み欄を出すサイドドロワー内の置き場所
+  drawerSlot?: HTMLElement | null;
 };
 
 function loadFoldRecords(repo: string, prNumber: number): FoldRecords {
@@ -43,7 +46,7 @@ function saveFoldRecords(repo: string, prNumber: number, records: FoldRecords) {
 const MD_MODES = ["raw", "preview", "slide"] as const;
 type MdMode = (typeof MD_MODES)[number];
 
-export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHeaderClick }: Props) {
+export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHeaderClick, drawerSlot = null }: Props) {
   const [diff, setDiff] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -291,6 +294,17 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
     <div className="diff-panel">
       <div className="diff-filter-bar">
         {filterInputs}
+        {drawerSlot &&
+          createPortal(
+            <>
+              <h2 className="filter-drawer-title">
+                <Search size={16} />
+                Diff絞り込み
+              </h2>
+              <div className="drawer-diff-filter">{filterInputs}</div>
+            </>,
+            drawerSlot,
+          )}
         <span className="diff-filter-count">
           <FileText size={12} />
           {filteredFiles.length}/{allFiles.length}

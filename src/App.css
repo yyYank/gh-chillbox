@@ -575,6 +575,16 @@ th.col-rank {
   .pane-toolbar .pane-toggles {
     display: none;
   }
+  /* diff の絞り込み欄はサイドドロワーへ移すので、diff 画面側は隠す */
+  .diff-filter-bar .diff-filter-input-wrap {
+    display: none;
+  }
+  .drawer-diff-filter {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 16px;
+  }
   .filter-drawer-title {
     display: flex;
     align-items: center;
