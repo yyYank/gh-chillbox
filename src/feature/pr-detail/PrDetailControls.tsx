@@ -8,7 +8,9 @@ type PaneTogglesProps = {
   onChange: (next: PaneVisibility) => void;
 };
 
-export function PaneToggles({ pane, onChange }: PaneTogglesProps) {
+// スマホでは左右のペインが上下に並ぶので、左右ではなく中身を表すアイコンにする
+export function PaneToggles({ pane, onChange, variant }: PaneTogglesProps & { variant: "desktop" | "mobile" }) {
+  const mobile = variant === "mobile";
   return (
     <div className="pane-toggles">
       <button
@@ -18,8 +20,7 @@ export function PaneToggles({ pane, onChange }: PaneTogglesProps) {
         aria-pressed={pane.left}
         title="変更ファイル・コメントの表示切替"
       >
-        <PanelLeft size={16} className="pane-icon-wide" />
-        <FolderTree size={16} className="pane-icon-narrow" />
+        {mobile ? <FolderTree size={16} /> : <PanelLeft size={16} />}
       </button>
       <button
         type="button"
@@ -28,8 +29,7 @@ export function PaneToggles({ pane, onChange }: PaneTogglesProps) {
         aria-pressed={pane.right}
         title="Chat / Diff / Insight の表示切替"
       >
-        <PanelRight size={16} className="pane-icon-wide" />
-        <FileDiff size={16} className="pane-icon-narrow" />
+        {mobile ? <FileDiff size={16} /> : <PanelRight size={16} />}
       </button>
     </div>
   );
@@ -48,7 +48,7 @@ export function PrDetailDesktopToolbar({ pane, onChange, hidden, onBack }: Deskt
         <ArrowLeft size={16} />
         一覧に戻る
       </button>
-      <PaneToggles pane={pane} onChange={onChange} />
+      <PaneToggles pane={pane} onChange={onChange} variant="desktop" />
     </div>
   );
 }
@@ -71,7 +71,7 @@ export function PrDetailMobileControls({
 }: MobileControlsProps) {
   return (
     <>
-      {headerPaneSlot && createPortal(<PaneToggles pane={pane} onChange={onChange} />, headerPaneSlot)}
+      {headerPaneSlot && createPortal(<PaneToggles pane={pane} onChange={onChange} variant="mobile" />, headerPaneSlot)}
       {commentCount !== null &&
         drawerDetailSlot &&
         createPortal(

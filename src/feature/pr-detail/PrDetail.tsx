@@ -3,6 +3,7 @@ import { marked } from "marked";
 import { ChevronDown, ChevronRight, MessageSquareQuote, X } from "lucide-react";
 import { FileTree } from "./FileTree";
 import { PrDetailDesktopToolbar, PrDetailMobileControls } from "./PrDetailControls";
+import { useIsMobile } from "./viewport";
 import { toggleFolderSelection } from "./file-tree";
 import { isSectionContentShown, type MobilePreview } from "./mobile-preview";
 import { ChatPanel } from "../chat/ChatPanel";
@@ -114,6 +115,7 @@ export function PrDetail({
   onCloseDrawer,
 }: Props) {
   const storagePrefix = `gh-chillbox:${repo}:${prNumber}`;
+  const isMobile = useIsMobile();
   const [data, setData] = useState<PrDetailData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -524,16 +526,19 @@ export function PrDetail({
       ref={layoutRef}
       style={hasChat ? { gridTemplateColumns: gridColumns(pane, splitRatio) } : undefined}
     >
-      <PrDetailDesktopToolbar pane={pane} onChange={applyPane} hidden={toolbarHidden} onBack={onBack} />
-      {active && (
-        <PrDetailMobileControls
-          pane={pane}
-          onChange={applyPane}
-          headerPaneSlot={headerPaneSlot}
-          drawerDetailSlot={drawerDetailSlot}
-          commentCount={data ? data.comments.length : null}
-          onOpenPreview={openMobilePreview}
-        />
+      {isMobile ? (
+        active && (
+          <PrDetailMobileControls
+            pane={pane}
+            onChange={applyPane}
+            headerPaneSlot={headerPaneSlot}
+            drawerDetailSlot={drawerDetailSlot}
+            commentCount={data ? data.comments.length : null}
+            onOpenPreview={openMobilePreview}
+          />
+        )
+      ) : (
+        <PrDetailDesktopToolbar pane={pane} onChange={applyPane} hidden={toolbarHidden} onBack={onBack} />
       )}
 
       <div className={`pr-detail${pane.left ? "" : " pane-hidden"}`}>
