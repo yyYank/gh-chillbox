@@ -427,8 +427,6 @@ export function App() {
 
   const reviewers = (pr: PR) => pr.reviewRequests.map((r) => r.login).join(", ") || "—";
 
-  const drawerItemClass = selectedPr === null ? " in-filter-drawer" : "";
-
   const confirmHide = (prNumber: number) => {
     if (window.confirm(`#${prNumber} を非表示にしますか？`)) {
       hide(prNumber);
@@ -469,17 +467,15 @@ export function App() {
     <div className="app">
       <header className="header sticky-header">
         <h1>
-          {/* モバイルではフィルタをサイドドロワーに収め、ここから開く */}
-          {selectedPr === null && (
-            <button
-              type="button"
-              className="filter-menu-btn"
-              onClick={() => setFilterDrawerOpen(true)}
-              aria-label="フィルタを開く"
-            >
-              <Menu size={20} />
-            </button>
-          )}
+          {/* モバイルではフィルタや設定をサイドドロワーに収め、ここから開く */}
+          <button
+            type="button"
+            className="filter-menu-btn"
+            onClick={() => setFilterDrawerOpen(true)}
+            aria-label="メニューを開く"
+          >
+            <Menu size={20} />
+          </button>
           <img src={headerLogo} alt="ChillBox" height={24} className="header-logo header-logo-light" />
           <img src={headerLogoDark} alt="ChillBox" height={24} className="header-logo header-logo-dark" />
           <img src={headerIcon} alt="" width={28} height={28} className="header-icon header-icon-light" />
@@ -499,13 +495,13 @@ export function App() {
           </span>
         )}
         <div className="header-actions">
-          {/* 一覧画面のモバイル表示ではサイドドロワーへ移す */}
-          <a className={`theme-toggle${drawerItemClass}`} href="/overview" title="レビュー時間">
+          {/* モバイル表示ではサイドドロワーへ移す */}
+          <a className="theme-toggle in-filter-drawer" href="/overview" title="レビュー時間">
             <Timer size={18} />
           </a>
           <button
             type="button"
-            className={`theme-toggle${drawerItemClass}`}
+            className="theme-toggle in-filter-drawer"
             onClick={() => setTheme(theme === "light" ? "dark" : "light")}
           >
             {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
@@ -608,6 +604,17 @@ export function App() {
           onFindClosed={handleFindClosedTabs}
           onCloseTabs={handleCloseTabs}
         />
+      )}
+      {/* PR詳細のモバイル表示では設定だけをサイドドロワーに出す */}
+      {selectedPr !== null && (
+        <>
+          {filterDrawerOpen && (
+            <div className="drawer-overlay" onClick={() => setFilterDrawerOpen(false)} role="presentation" />
+          )}
+          <div className={`filter-bar settings-drawer${filterDrawerOpen ? " filter-bar-open" : ""}`}>
+            {settingsDrawerItems}
+          </div>
+        </>
       )}
       {/* 開いたタブは一覧に戻っても裏で保持し、chat やスクロール位置を残す */}
       {visibleTabs

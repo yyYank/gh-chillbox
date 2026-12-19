@@ -338,7 +338,8 @@ body {
 
 .filter-menu-btn,
 .filter-drawer-title,
-.filter-drawer-only {
+.filter-drawer-only,
+.settings-drawer {
   display: none;
 }
 
@@ -564,6 +565,9 @@ th.col-rank {
   }
   .filter-bar-open {
     transform: translateX(0);
+  }
+  .settings-drawer {
+    display: flex;
   }
   .filter-drawer-title {
     display: flex;
