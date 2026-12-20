@@ -28,19 +28,27 @@ type Props = {
   ) => Promise<{ sent: string[]; skipped: string[] }>;
   onFindClosed: () => Promise<string[]>;
   onCloseTabs: (tabKeys: string[]) => void;
+  // リポジトリが複数あるときだけ、タブの見出しにリポジトリ名を添える
+  showRepo?: boolean;
 };
 
 function tabNumber(tabKey: string): number {
   return parsePrKey(tabKey)?.number ?? 0;
 }
 
+function tabRepo(tabKey: string): string {
+  return parsePrKey(tabKey)?.repo ?? "";
+}
+
 // 押したときに gh で状態を確かめ、確認してから close / merge 済みの PR のタブをまとめて閉じる
 function CloseClosedTabs({
   titles,
+  showRepo,
   onFindClosed,
   onCloseTabs,
 }: {
   titles: Props["titles"];
+  showRepo: boolean;
   onFindClosed: Props["onFindClosed"];
   onCloseTabs: Props["onCloseTabs"];
 }) {
@@ -98,7 +106,7 @@ function CloseClosedTabs({
             <ul className="pr-close-confirm-list">
               {pending.map((k) => (
                 <li key={k}>
-                  #{tabNumber(k)} {titles[k] ?? ""}
+                  {showRepo && `${tabRepo(k)} `}#{tabNumber(k)} {titles[k] ?? ""}
                 </li>
               ))}
             </ul>
@@ -234,6 +242,7 @@ function SortableTab({
   active,
   title,
   memo,
+  showRepo,
   dragging,
   onSelect,
   onClose,
@@ -242,6 +251,7 @@ function SortableTab({
   active: boolean;
   title?: string;
   memo?: string;
+  showRepo: boolean;
   dragging: boolean;
   onSelect: (tabKey: string) => void;
   onClose: (tabKey: string) => void;
@@ -270,6 +280,7 @@ function SortableTab({
           aria-selected={active}
           onClick={() => onSelect(tabKey)}
         >
+          {showRepo && <span className="pr-tab-repo">{tabRepo(tabKey)}</span>}
           <span className="pr-tab-number">#{tabNumber(tabKey)}</span>
           {title && <span className="pr-tab-title">{title}</span>}
         </button>
@@ -292,6 +303,7 @@ export function PrTabBar({
   onBroadcast,
   onFindClosed,
   onCloseTabs,
+  showRepo = false,
 }: Props) {
   // 5px 以上動かしたときだけドラッグにして、クリックでのタブ切り替えを妨げない
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -341,6 +353,7 @@ export function PrTabBar({
                 active={k === active}
                 title={titles[k]}
                 memo={memos[k]}
+                showRepo={showRepo}
                 dragging={dragging}
                 onSelect={handleSelect}
                 onClose={onClose}
@@ -349,7 +362,7 @@ export function PrTabBar({
           </div>
         </SortableContext>
       </DndContext>
-      <CloseClosedTabs titles={titles} onFindClosed={onFindClosed} onCloseTabs={onCloseTabs} />
+      <CloseClosedTabs titles={titles} showRepo={showRepo} onFindClosed={onFindClosed} onCloseTabs={onCloseTabs} />
       <BroadcastAsk onBroadcast={onBroadcast} />
       {tabToast &&
         createPortal(

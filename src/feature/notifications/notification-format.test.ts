@@ -20,6 +20,18 @@ describe("formatHeadline", () => {
       expect(formatHeadline(notification({ type }))).toBe("PR#12 ログイン画面を直す");
     }
   });
+
+  it("リポジトリが複数あるときは、見出しの先頭にリポジトリ名を出す", () => {
+    expect(formatHeadline(notification({ repo: "o/a" }), true)).toBe("o/a PR#12 ログイン画面を直す");
+  });
+
+  it("リポジトリが1つのときは、リポジトリ名を出さない", () => {
+    expect(formatHeadline(notification({ repo: "o/a" }), false)).toBe("PR#12 ログイン画面を直す");
+  });
+
+  it("リポジトリを持たない古い通知は、リポジトリ名を出さない", () => {
+    expect(formatHeadline(notification({}), true)).toBe("PR#12 ログイン画面を直す");
+  });
 });
 
 describe("formatDetail", () => {

@@ -29,7 +29,7 @@ import { setMemo, parseMemos, memoStorageKey, type PrMemos } from "./feature/pul
 import { MemoCell } from "./feature/pull-requests/MemoCell";
 import { AuthorAvatar } from "./feature/pull-requests/AuthorAvatar";
 import { openPrDetailInNewTab, prDetailUrl, prRefFromSearch } from "./feature/pull-requests/open-pr-detail";
-import { fetchAllRepos, loadRepos } from "./feature/pull-requests/multi-repo";
+import { fetchAllRepos, loadRepos, toggleRepo } from "./feature/pull-requests/multi-repo";
 import { appStorage } from "./app-storage";
 
 // 1件だけ保存していた古いキー。複数のリポジトリを保持する REPOS_STORAGE_KEY へ読み替える
@@ -119,6 +119,7 @@ export function App() {
   const repo = repos[0] ?? "";
   const [repoHistory, setRepoHistory] = useState<string[]>(loadRepoHistory);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [repoInput, setRepoInput] = useState("");
   const repoBarRef = useRef<HTMLFormElement>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -397,10 +398,25 @@ export function App() {
     });
   }, []);
 
+  // プルダウンの入力欄で確定したリポジトリは、履歴に足して表示対象に加える
   const handleRepoSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    fetchPrs();
+    const added = repoInput.trim();
+    if (!added) {
+      fetchPrs();
+      return;
+    }
+    setRepos((prev) => (prev.includes(added) ? prev : [...prev, added]));
+    setRepoHistory((prev) => {
+      const next = [added, ...prev.filter((r) => r !== added)];
+      saveRepoHistory(next);
+      return next;
+    });
+    setRepoInput("");
   };
+
+  // リポジトリが複数あるときだけ、一覧の行・タブ・通知にリポジトリ名を出す
+  const showRepo = repos.length > 1 || new Set(visibleTabRefs.map((r) => r.repo)).size > 1;
 
   const visiblePrs = prs.filter((pr) => !isHidden(prKey(pr)));
   const hiddenPrs = prs.filter((pr) => isHidden(prKey(pr)));
@@ -602,38 +618,44 @@ export function App() {
 
       <form className={`repo-bar${headerRowsHidden ? " collapsed" : ""}`} onSubmit={handleRepoSubmit} ref={repoBarRef}>
         <div className="repo-combo">
-          <input
-            className="repo-input"
-            type="text"
-            placeholder="owner/repo（例: yyYank/gh-chillbox）"
-            value={repo}
-            onChange={(e) => setRepos(e.target.value ? [e.target.value] : [])}
-            onFocus={() => repoHistory.length > 0 && setDropdownOpen(true)}
-          />
-          {repoHistory.length > 0 && (
-            <button
-              type="button"
-              className="repo-dropdown-toggle"
-              onClick={() => setDropdownOpen(!dropdownOpen)}
-              aria-label="履歴を表示"
-            >
-              ▾
-            </button>
-          )}
-          {dropdownOpen && repoHistory.length > 0 && (
+          <button
+            type="button"
+            className="repo-input repo-select"
+            onClick={() => setDropdownOpen(!dropdownOpen)}
+            aria-expanded={dropdownOpen}
+            title={repos.join(", ")}
+          >
+            {repos.length > 0 ? repos.join(", ") : "リポジトリを選択"}
+          </button>
+          <button
+            type="button"
+            className="repo-dropdown-toggle"
+            onClick={() => setDropdownOpen(!dropdownOpen)}
+            aria-label="リポジトリを選ぶ"
+          >
+            ▾
+          </button>
+          {dropdownOpen && (
             <ul className="repo-dropdown">
+              <li className="repo-dropdown-item">
+                <input
+                  className="repo-dropdown-add"
+                  type="text"
+                  placeholder="owner/repo を追加（例: yyYank/gh-chillbox）"
+                  value={repoInput}
+                  onChange={(e) => setRepoInput(e.target.value)}
+                />
+              </li>
               {repoHistory.map((r) => (
                 <li key={r} className="repo-dropdown-item">
-                  <button
-                    type="button"
-                    className="repo-dropdown-select"
-                    onClick={() => {
-                      setRepos([r]);
-                      setDropdownOpen(false);
-                    }}
-                  >
+                  <label className="repo-dropdown-select">
+                    <input
+                      type="checkbox"
+                      checked={repos.includes(r)}
+                      onChange={() => setRepos((prev) => toggleRepo(prev, r))}
+                    />
                     {r}
-                  </button>
+                  </label>
                   <button
                     type="button"
                     className="repo-dropdown-delete"
@@ -662,6 +684,7 @@ export function App() {
           active={selectedKey}
           titles={tabTitles}
           memos={tabMemos}
+          showRepo={showRepo}
           onSelect={navigateToTab}
           onClose={handleCloseTab}
           onReorder={handleTabReorder}
@@ -794,6 +817,7 @@ export function App() {
                           </a>
                         </td>
                         <td className="col-title">
+                          {showRepo && <span className="pr-repo-label">{pr.repo}</span>}
                           {pr.isDraft && <span className="draft-badge">Draft</span>}
                           {pr.title}
                         </td>
@@ -838,6 +862,7 @@ export function App() {
                             onDetail={openPrDetailInNewTab}
                             onHide={confirmHide}
                             memo={memoOf(pr)}
+                            showRepo={showRepo}
                             onMemoChange={(text) => updateMemo(pr, text)}
                           />
                         ))}
@@ -872,6 +897,7 @@ export function App() {
                           onDetail={openPrDetailInNewTab}
                           onHide={confirmHide}
                           memo={memoOf(pr)}
+                          showRepo={showRepo}
                           onMemoChange={(text) => updateMemo(pr, text)}
                         />
                       ))}
@@ -905,6 +931,7 @@ export function App() {
         onDismiss={dismiss}
         onDismissClosed={dismissClosed}
         onMarkRead={markRead}
+        withRepo={repos.length > 1}
       />
     </div>
   );

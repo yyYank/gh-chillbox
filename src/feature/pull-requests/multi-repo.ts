@@ -46,3 +46,8 @@ export function mergePrKeyLists(raw: string | null, legacy: [string, number[]][]
   }
   return legacy.flatMap(([repo, numbers]) => numbers.map((number) => prKey({ repo, number })));
 }
+
+// プルダウンでリポジトリを選ぶ・外す
+export function toggleRepo(selected: string[], repo: string): string[] {
+  return selected.includes(repo) ? selected.filter((r) => r !== repo) : [...selected, repo];
+}

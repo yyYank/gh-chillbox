@@ -17,8 +17,10 @@ export function formatType(reason: string): string {
   }
 }
 
-export function formatHeadline(n: AppNotification): string {
-  return `PR#${n.prNumber} ${n.prTitle}`;
+// リポジトリが複数あるときだけ、どのリポジトリの通知かを見出しに出す
+export function formatHeadline(n: AppNotification, withRepo = false): string {
+  const headline = `PR#${n.prNumber} ${n.prTitle}`;
+  return withRepo && n.repo ? `${n.repo} ${headline}` : headline;
 }
 
 function formatStateChange(n: AppNotification): string {

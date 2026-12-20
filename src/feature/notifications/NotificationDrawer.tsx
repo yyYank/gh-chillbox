@@ -13,6 +13,8 @@ type Props = {
   onDismiss: (id: string) => void;
   onDismissClosed: () => void;
   onMarkRead: (id: string) => void;
+  // リポジトリが複数あるときだけ、見出しにリポジトリ名を出す
+  withRepo?: boolean;
 };
 
 function formatTime(iso: string): string {
@@ -76,6 +78,7 @@ export function NotificationDrawer({
   onDismiss,
   onDismissClosed,
   onMarkRead,
+  withRepo = false,
 }: Props) {
   const [tab, setTab] = useState<"active" | "dismissed">("active");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -152,7 +155,7 @@ export function NotificationDrawer({
                       aria-expanded={isOpen}
                       onClick={() => togglePreview(n)}
                     >
-                      {formatHeadline(n)}
+                      {formatHeadline(n, withRepo)}
                     </button>
                   </p>
                   {!isOpen && formatDetail(n) && <p className="notification-detail">{formatDetail(n)}</p>}

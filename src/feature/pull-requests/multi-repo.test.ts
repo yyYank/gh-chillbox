@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fetchAllRepos, loadRepos, mergePrKeyLists } from "./multi-repo";
+import { fetchAllRepos, loadRepos, mergePrKeyLists, toggleRepo } from "./multi-repo";
 
 describe("loadRepos", () => {
   it("保存済みの複数のリポジトリを読む", () => {
@@ -49,5 +49,15 @@ describe("mergePrKeyLists", () => {
         ["o/b", [1]],
       ]),
     ).toEqual(["o/a#3", "o/a#1", "o/b#1"]);
+  });
+});
+
+describe("toggleRepo", () => {
+  it("選ばれていないリポジトリは末尾に足す", () => {
+    expect(toggleRepo(["o/a"], "o/b")).toEqual(["o/a", "o/b"]);
+  });
+
+  it("選ばれているリポジトリは外す", () => {
+    expect(toggleRepo(["o/a", "o/b"], "o/a")).toEqual(["o/b"]);
   });
 });

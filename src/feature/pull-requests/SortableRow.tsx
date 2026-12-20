@@ -15,6 +15,8 @@ type Props = {
   onDetail: (pr: PR) => void;
   onHide: (pr: PR) => void;
   memo: string;
+  // リポジトリが複数あるときだけ、タイトルの前にリポジトリ名を出す
+  showRepo?: boolean;
   onMemoChange: (text: string) => void;
 };
 
@@ -27,6 +29,7 @@ export function SortableRow({
   onDetail,
   onHide,
   memo,
+  showRepo = false,
   onMemoChange,
 }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: prKey(pr) });
@@ -63,6 +66,7 @@ export function SortableRow({
         </a>
       </td>
       <td className="col-title">
+        {showRepo && <span className="pr-repo-label">{pr.repo}</span>}
         {stateBadge && <span className={`draft-badge state-badge-${stateBadge.className}`}>{stateBadge.label}</span>}
         {pr.isDraft && <span className="draft-badge">Draft</span>}
         {pr.title}

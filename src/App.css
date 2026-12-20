@@ -347,6 +347,45 @@ body {
   color: var(--danger);
 }
 
+/* 指定中のリポジトリを入力欄と同じ見た目で出し、押すとプルダウンを開く */
+.repo-select {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repo-dropdown-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.repo-dropdown-add {
+  flex: 1;
+  margin: 6px 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
+  outline: none;
+}
+.repo-dropdown-add:focus {
+  border-color: var(--accent);
+}
+
+/* リポジトリが複数あるときに、PR やタブがどのリポジトリのものかを示す */
+.pr-repo-label,
+.pr-tab-repo {
+  margin-right: 6px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 /* ===== Filter bar ===== */
 .filter-bar {
   display: flex;
