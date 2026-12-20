@@ -4,6 +4,7 @@ import { Marp } from "@marp-team/marp-core";
 import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
 import { clickStep, largestFittingScale, splitLongSections, stepSlide, withMarpDirective } from "./diff-marp";
 import { DEFAULT_FONT_SIZE } from "./diff-font-size";
+import { fetchPrFileContent } from "./pr-file-content";
 import { renderMermaidBlocks } from "../mermaid/render-mermaid";
 
 type Props = {
@@ -296,16 +297,8 @@ export function MarpPreview({ repo, prNumber, path, fontSize }: Props) {
 
   useEffect(() => {
     setFull({ loading: true, error: null, content: null });
-    const params = new URLSearchParams({ repo, number: String(prNumber), path });
-    fetch(`/api/pr-file-content?${params}`)
-      .then((res) =>
-        res.json().then((d) => {
-          if (!res.ok || d.error) {
-            throw new Error(d.error ?? `API error: ${res.status}`);
-          }
-          setFull({ loading: false, error: null, content: d.content });
-        }),
-      )
+    fetchPrFileContent(repo, prNumber, path)
+      .then((content) => setFull({ loading: false, error: null, content }))
       .catch((e) =>
         setFull({ loading: false, error: e instanceof Error ? e.message : "取得に失敗しました", content: null }),
       );

@@ -4,6 +4,7 @@ import { ScopeToggle } from "../insights/scope-preview/ScopeToggle";
 import type { Scope } from "../insights/scope-preview/useScopedFetch";
 import { markdownFromDiff } from "./diff-markdown";
 import type { DiffLine } from "./diff-parse";
+import { fetchPrFileContent } from "./pr-file-content";
 
 type Props = {
   repo: string;
@@ -27,16 +28,8 @@ export function MarkdownPreview({ repo, prNumber, path, lines, fontSize }: Props
       return;
     }
     setFull({ loading: true, error: null, content: null });
-    const params = new URLSearchParams({ repo, number: String(prNumber), path });
-    fetch(`/api/pr-file-content?${params}`)
-      .then((res) =>
-        res.json().then((d) => {
-          if (!res.ok || d.error) {
-            throw new Error(d.error ?? `API error: ${res.status}`);
-          }
-          setFull({ loading: false, error: null, content: d.content });
-        }),
-      )
+    fetchPrFileContent(repo, prNumber, path)
+      .then((content) => setFull({ loading: false, error: null, content }))
       .catch((e) =>
         setFull({ loading: false, error: e instanceof Error ? e.message : "取得に失敗しました", content: null }),
       );
