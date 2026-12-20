@@ -2,7 +2,18 @@ import { describe, it, expect } from "vitest";
 import { visiblePackages, type GoPackage, type GoDocItem } from "./godoc-preview";
 
 function item(name: string, change: GoDocItem["change"]): GoDocItem {
-  return { kind: "func", name, decl: `func ${name}()`, docText: "", docHtml: "", change, changedParts: [] };
+  return {
+    kind: "func",
+    name,
+    decl: `func ${name}()`,
+    docText: "",
+    docHtml: "",
+    file: "a.go",
+    startLine: 1,
+    endLine: 1,
+    change,
+    changedParts: [],
+  };
 }
 
 function pkg(dir: string, change: GoPackage["change"], items: GoDocItem[]): GoPackage {
