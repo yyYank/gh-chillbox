@@ -606,6 +606,7 @@ export function PrDetail({
                     selectedFiles={selectedFiles}
                     onFileClick={handleFileClick}
                     onFolderToggle={handleFolderToggle}
+                    viewedStates={viewed.pullRequestId ? viewed.viewedStates : undefined}
                   />
                 </div>
               )}

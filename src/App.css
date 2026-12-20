@@ -1753,6 +1753,19 @@ tr:hover .memo-view-empty {
   word-break: break-all;
 }
 
+/* 配下をすべて viewed にしたディレクトリは、行を薄くする */
+.tree-folder-viewed {
+  opacity: 0.55;
+}
+.tree-viewed-count {
+  font-variant-numeric: tabular-nums;
+}
+.tree-file-viewed {
+  flex-shrink: 0;
+  margin-left: 4px;
+  color: var(--accent);
+}
+
 .tree-file .pr-detail-file-stat {
   margin-left: auto;
 }

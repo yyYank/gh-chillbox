@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, Folder, FileText } from "lucide-react";
 import { buildTree, collectFilePaths, folderSelectionState, type FileEntry, type TreeNode } from "./file-tree";
 import { appStorage } from "../../app-storage";
+import { countViewed, type ViewedStates } from "../pr-diff/diff-viewed";
 
 type SelectionSet = Set<string>;
 
@@ -28,6 +29,18 @@ function sumStats(node: TreeNode): { additions: number; deletions: number } {
   return { additions, deletions };
 }
 
+// viewed のファイルに付ける印
+function ViewedMark({ path, viewedStates }: { path: string; viewedStates?: ViewedStates }) {
+  if (viewedStates?.[path] !== "VIEWED") {
+    return null;
+  }
+  return (
+    <span className="tree-file-viewed" title="Viewed">
+      ✓
+    </span>
+  );
+}
+
 function FolderNode({
   node,
   depth,
@@ -36,6 +49,7 @@ function FolderNode({
   selectedFiles,
   onFileClick,
   onFolderToggle,
+  viewedStates,
 }: {
   node: TreeNode;
   depth: number;
@@ -44,6 +58,7 @@ function FolderNode({
   selectedFiles?: SelectionSet;
   onFileClick?: (path: string, e: React.MouseEvent) => void;
   onFolderToggle?: (paths: string[]) => void;
+  viewedStates?: ViewedStates;
 }) {
   const folderPath = parentPath ? `${parentPath}/${node.name}` : node.name;
   const storageKey = `${storagePrefix}:folder:${folderPath}`;
@@ -58,6 +73,8 @@ function FolderNode({
   const stats = sumStats(node);
   const folderFilePaths = collectFilePaths(node);
   const selectionState = folderSelectionState(selectedFiles ?? new Set(), folderFilePaths);
+  const viewedCount = viewedStates ? countViewed(folderFilePaths, viewedStates) : null;
+  const allViewed = viewedCount !== null && viewedCount.viewed === viewedCount.total;
   const sortedDirs = [...node.children.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   const sortedFiles = [...node.files].sort((a, b) => {
     const aName = a.path.split("/").pop() ?? "";
@@ -67,7 +84,7 @@ function FolderNode({
 
   return (
     <li className="tree-folder">
-      <div className="tree-folder-row">
+      <div className={`tree-folder-row${allViewed ? " tree-folder-viewed" : ""}`}>
         <button
           type="button"
           className="tree-folder-toggle"
@@ -85,6 +102,12 @@ function FolderNode({
           <span className="tree-folder-name">{node.name}/</span>
           <span className="tree-folder-meta">
             {fileCount} files
+            {viewedCount && (
+              <span className="tree-viewed-count" title="viewed の数 / 差分ファイルの数">
+                {viewedCount.viewed}/{viewedCount.total}
+                {allViewed && " ✓"}
+              </span>
+            )}
             <span className="stat-add">+{stats.additions}</span>
             <span className="stat-del">-{stats.deletions}</span>
           </span>
@@ -116,6 +139,7 @@ function FolderNode({
               selectedFiles={selectedFiles}
               onFileClick={onFileClick}
               onFolderToggle={onFolderToggle}
+              viewedStates={viewedStates}
             />
           ))}
           {sortedFiles.map((f) => {
@@ -131,6 +155,7 @@ function FolderNode({
               >
                 <FileText size={14} className="tree-icon-file" />
                 <span className="tree-file-name">{fileName}</span>
+                <ViewedMark path={f.path} viewedStates={viewedStates} />
                 <span className="pr-detail-file-stat">
                   <span className="stat-add">+{f.additions}</span>
                   <span className="stat-del">-{f.deletions}</span>
@@ -150,9 +175,11 @@ type Props = {
   selectedFiles?: SelectionSet;
   onFileClick?: (path: string, e: React.MouseEvent) => void;
   onFolderToggle?: (paths: string[]) => void;
+  // GitHub の viewed の状態。取れていないときは渡さず、今までどおりの表示にする
+  viewedStates?: ViewedStates;
 };
 
-export function FileTree({ files, storagePrefix, selectedFiles, onFileClick, onFolderToggle }: Props) {
+export function FileTree({ files, storagePrefix, selectedFiles, onFileClick, onFolderToggle, viewedStates }: Props) {
   const tree = buildTree(files);
 
   const sortedDirs = [...tree.children.entries()].sort((a, b) => a[0].localeCompare(b[0]));
@@ -174,6 +201,7 @@ export function FileTree({ files, storagePrefix, selectedFiles, onFileClick, onF
           selectedFiles={selectedFiles}
           onFileClick={onFileClick}
           onFolderToggle={onFolderToggle}
+          viewedStates={viewedStates}
         />
       ))}
       {sortedRootFiles.map((f) => {
@@ -189,6 +217,7 @@ export function FileTree({ files, storagePrefix, selectedFiles, onFileClick, onF
           >
             <FileText size={14} className="tree-icon-file" />
             <span className="tree-file-name">{fileName}</span>
+            <ViewedMark path={f.path} viewedStates={viewedStates} />
             <span className="pr-detail-file-stat">
               <span className="stat-add">+{f.additions}</span>
               <span className="stat-del">-{f.deletions}</span>
