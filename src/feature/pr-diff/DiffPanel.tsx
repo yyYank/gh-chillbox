@@ -15,6 +15,7 @@ import { filterDiffFiles, type DiffFileEntry } from "./diff-filters";
 import { parseDiff, type DiffFile, type DiffLine } from "./diff-parse";
 import { expandGap, gapsOf, lineCount, type ExpandDirection, type Gap } from "./diff-expand";
 import { fetchPrFileContent } from "./pr-file-content";
+import { foldRegions, visibleRows, type FoldRegion } from "./diff-indent-fold";
 import { buildThreadAnchor, lineLabel, type ThreadAnchor, type ThreadMessage } from "./diff-threads";
 import { loadThreads, appendThreadMessage, removeThread, type ThreadMap } from "./diff-thread-storage";
 import { DiffThreadView } from "./DiffThreadView";
@@ -38,6 +39,10 @@ const TREE_TOAST_LIMIT = 5;
 const DIR_PALETTE_SIZE = 6;
 // hunk の間を一度に広げる行数
 const EXPAND_STEP = 20;
+// たたみこみの操作を出す最小の行数と、タブを数える幅
+const FOLD_MIN_LINES = 3;
+const FOLD_TAB_WIDTH = 4;
+const EMPTY_FOLDS: ReadonlySet<number> = new Set();
 
 // 広げるために取得したファイル全文。PR 詳細を開いている間だけ持つ
 type FileContentState = { loading: boolean; error: string | null; content: string | null };
@@ -95,6 +100,8 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
   // ファイルごとの、hunk の間を広げたあとの行の並び
   const [expandedLines, setExpandedLines] = useState<Map<string, DiffLine[]>>(new Map());
   const [fileContents, setFileContents] = useState<Map<string, FileContentState>>(new Map());
+  // ファイルごとの、たたみこんでいるブロックの始まりの行の位置。PR 詳細を開いている間だけ持つ
+  const [indentFolds, setIndentFolds] = useState<Map<string, ReadonlySet<number>>>(new Map());
   const [fontSize, setFontSize] = useState(() => {
     try {
       return parseFontSize(appStorage.getItem(FONT_SIZE_STORAGE_KEY));
@@ -116,6 +123,7 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
     setLineSelection(null);
     setExpandedLines(new Map());
     setFileContents(new Map());
+    setIndentFolds(new Map());
   }, [repo, prNumber]);
 
   // 中身が増えて時間では読み切れないので、diff をスクロールしたら消す
@@ -276,8 +284,33 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
     setExpandedLines((prev) =>
       new Map(prev).set(file.path, expandGap(prev.get(file.path) ?? file.lines, gap, content, direction, EXPAND_STEP)),
     );
-    // 行の選択は行の位置で持っているので、行が増えたら解除する
+    // 行の選択とたたみこみは行の位置で持っているので、行が増えたら解除する
     setLineSelection(null);
+    setIndentFolds((prev) => {
+      const next = new Map(prev);
+      next.delete(file.path);
+      return next;
+    });
+  };
+
+  const foldRegionsByPath = useMemo(() => {
+    const map = new Map<string, FoldRegion[]>();
+    for (const f of allFiles) {
+      map.set(f.path, foldRegions(linesOf(f), FOLD_MIN_LINES, FOLD_TAB_WIDTH));
+    }
+    return map;
+  }, [allFiles, linesOf]);
+
+  const toggleIndentFold = (path: string, headIdx: number) => {
+    setIndentFolds((prev) => {
+      const current = new Set(prev.get(path) ?? EMPTY_FOLDS);
+      if (current.has(headIdx)) {
+        current.delete(headIdx);
+      } else {
+        current.add(headIdx);
+      }
+      return new Map(prev).set(path, current);
+    });
   };
 
   const handleExpand = (file: DiffFile, gap: Gap, direction: ExpandDirection) => {
@@ -478,6 +511,9 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
             const contentState = fileContents.get(file.path);
             const gaps = gapsOf(fileLines, contentState?.content != null ? lineCount(contentState.content) : null);
             const tailGap = gaps.find((g) => g.hunkIdx === null);
+            const regions = foldRegionsByPath.get(file.path) ?? [];
+            const regionByHead = new Map(regions.map((r) => [r.headIdx, r]));
+            const folded = indentFolds.get(file.path) ?? EMPTY_FOLDS;
             const expandControls = (gap: Gap | undefined) =>
               gap && (
                 <ExpandControls
@@ -554,44 +590,71 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
                 )}
                 {!collapsed && mdModeOf(file.path) === "raw" && (
                   <div className="diff-file-body" data-path={file.path} style={{ fontSize }}>
-                    {fileLines.map((line, j) => (
-                      <Fragment key={j}>
-                        <DiffLineRow
-                          line={line}
-                          idx={j}
-                          selected={isLineSelected(lineSelection, file.path, j)}
-                          highlightedHtml={highlightedLines.get(file.path)?.[j] ?? ""}
-                          hunkControls={expandControls(gaps.find((g) => g.hunkIdx === j))}
-                          onNumClick={(shiftKey) => setLineSelection((prev) => clickLine(prev, file.path, j, shiftKey))}
-                        />
-                        {selectedAnchor &&
-                          lineSelection?.path === file.path &&
-                          selectionRange(lineSelection)[1] === j && (
-                            <button
-                              type="button"
-                              className="quote-floating-btn diff-line-ask-btn"
-                              onClick={handleStartThread}
-                            >
-                              <MessageSquarePlus size={14} />
-                              この行について質問
-                            </button>
-                          )}
-                        {threadsEndingAt(file.path, lineLabel(line)).map(({ anchor, messages }) => (
-                          <DiffThreadView
-                            key={anchor.key}
-                            anchor={anchor}
-                            messages={messages}
-                            repo={repo}
-                            prNumber={prNumber}
-                            prTitle={prTitle}
-                            prBody={prBody}
-                            onAppend={handleAppend}
-                            onDelete={handleDelete}
-                            onCancel={() => setPending(null)}
+                    {visibleRows(fileLines.length, regions, folded).map((row) => {
+                      if (row.kind === "folded") {
+                        const { region } = row;
+                        const threadCount = fileLines
+                          .slice(region.startIdx, region.endIdx + 1)
+                          .reduce((n, l) => n + threadsEndingAt(file.path, lineLabel(l)).length, 0);
+                        return (
+                          <FoldedRow
+                            key={`folded-${region.headIdx}`}
+                            region={region}
+                            threadCount={threadCount}
+                            onOpen={() => toggleIndentFold(file.path, region.headIdx)}
                           />
-                        ))}
-                      </Fragment>
-                    ))}
+                        );
+                      }
+                      const j = row.idx;
+                      const line = fileLines[j];
+                      const headRegion = regionByHead.get(j);
+                      return (
+                        <Fragment key={j}>
+                          <DiffLineRow
+                            line={line}
+                            idx={j}
+                            selected={isLineSelected(lineSelection, file.path, j)}
+                            highlightedHtml={highlightedLines.get(file.path)?.[j] ?? ""}
+                            hunkControls={expandControls(gaps.find((g) => g.hunkIdx === j))}
+                            onNumClick={(shiftKey) =>
+                              setLineSelection((prev) => clickLine(prev, file.path, j, shiftKey))
+                            }
+                            foldToggle={
+                              headRegion && {
+                                folded: folded.has(j),
+                                onToggle: () => toggleIndentFold(file.path, j),
+                              }
+                            }
+                          />
+                          {selectedAnchor &&
+                            lineSelection?.path === file.path &&
+                            selectionRange(lineSelection)[1] === j && (
+                              <button
+                                type="button"
+                                className="quote-floating-btn diff-line-ask-btn"
+                                onClick={handleStartThread}
+                              >
+                                <MessageSquarePlus size={14} />
+                                この行について質問
+                              </button>
+                            )}
+                          {threadsEndingAt(file.path, lineLabel(line)).map(({ anchor, messages }) => (
+                            <DiffThreadView
+                              key={anchor.key}
+                              anchor={anchor}
+                              messages={messages}
+                              repo={repo}
+                              prNumber={prNumber}
+                              prTitle={prTitle}
+                              prBody={prBody}
+                              onAppend={handleAppend}
+                              onDelete={handleDelete}
+                              onCancel={() => setPending(null)}
+                            />
+                          ))}
+                        </Fragment>
+                      );
+                    })}
                     {/* 末尾の間の操作は、最後の hunk の下に専用の行を出して載せる */}
                     {tailGap && (
                       <div className="diff-line diff-line-hunk diff-line-expand-tail">
@@ -658,6 +721,7 @@ function DiffLineRow({
   highlightedHtml,
   hunkControls,
   onNumClick,
+  foldToggle,
 }: {
   line: DiffLine;
   idx: number;
@@ -665,9 +729,22 @@ function DiffLineRow({
   highlightedHtml: string;
   hunkControls: React.ReactNode;
   onNumClick: (shiftKey: boolean) => void;
+  // ブロックの始まりの行にだけ渡す、たたみこみの開け閉め
+  foldToggle?: { folded: boolean; onToggle: () => void };
 }) {
   return (
     <div data-line-idx={idx} className={`diff-line diff-line-${line.type}${selected ? " diff-line-selected" : ""}`}>
+      {foldToggle && (
+        <button
+          type="button"
+          className="diff-indent-fold-toggle"
+          aria-label={foldToggle.folded ? "ブロックを開く" : "ブロックをたたむ"}
+          aria-expanded={!foldToggle.folded}
+          onClick={foldToggle.onToggle}
+        >
+          {foldToggle.folded ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+        </button>
+      )}
       {[line.oldLine, line.newLine].map((num, side) => (
         <span
           key={side}
@@ -695,6 +772,27 @@ function DiffLineRow({
         <span className="diff-line-content" dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
       )}
     </div>
+  );
+}
+
+// たたみこんだブロックの代わりに出す行。押すと開く
+function FoldedRow({ region, threadCount, onOpen }: { region: FoldRegion; threadCount: number; onOpen: () => void }) {
+  const hidden = region.endIdx - region.startIdx + 1;
+  return (
+    <button type="button" className="diff-line diff-line-folded" onClick={onOpen} aria-label={`${hidden} 行を開く`}>
+      <span className="diff-line-num" />
+      <span className="diff-line-num" />
+      <span className="diff-line-marker" />
+      <span className="diff-line-content">
+        … {hidden} 行{region.additions > 0 && <span className="diff-stat-add"> +{region.additions}</span>}
+        {region.deletions > 0 && <span className="diff-stat-del"> -{region.deletions}</span>}
+        {threadCount > 0 && (
+          <span className="diff-folded-threads">
+            <MessageSquarePlus size={12} /> {threadCount}
+          </span>
+        )}
+      </span>
+    </button>
   );
 }
 

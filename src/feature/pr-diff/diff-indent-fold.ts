@@ -65,7 +65,7 @@ export function foldRegions(lines: DiffLine[], minLines: number, tabWidth: numbe
 }
 
 // 畳んでいるブロックを除いた、表示する行の位置を返す
-export function visibleRows(lineCount: number, regions: FoldRegion[], folded: Set<number>): VisibleRow[] {
+export function visibleRows(lineCount: number, regions: FoldRegion[], folded: ReadonlySet<number>): VisibleRow[] {
   const byStart = new Map(regions.filter((r) => folded.has(r.headIdx)).map((r) => [r.startIdx, r]));
   const rows: VisibleRow[] = [];
   for (let i = 0; i < lineCount; i++) {

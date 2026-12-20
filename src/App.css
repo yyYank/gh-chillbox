@@ -2777,6 +2777,48 @@ tr:hover .memo-view-empty {
   padding-left: 4px;
 }
 
+/* ブロックのたたみこみ。印は行番号の左の余白に重ね、他の行の見た目は変えない */
+.diff-line {
+  position: relative;
+}
+.diff-indent-fold-toggle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 1.5em;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.diff-indent-fold-toggle:hover {
+  color: var(--accent);
+}
+.diff-line-folded {
+  width: 100%;
+  border: none;
+  border-top: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--border);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.diff-line-folded:hover {
+  background: var(--hover-bg);
+}
+.diff-folded-threads {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 8px;
+  color: var(--accent);
+}
+
 /* hunk の間を広げる操作 */
 .diff-expand {
   display: inline-flex;
