@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { appStorage } from "./app-storage";
 
 const ORDER_KEY = "gh-chillbox:pr-order";
@@ -21,13 +21,44 @@ function saveJson(key: string, value: unknown) {
   }
 }
 
-export function usePrOrder() {
-  const [order, setOrder] = useState<number[]>(() => loadJson<number[]>(ORDER_KEY, []));
+// PR 番号はリポジトリ間で衝突するので、リポジトリごとのキーに保存する。
+// リポジトリを含まない古いキーのデータは、初回の読み込みで今のリポジトリのものとして移す
+export function loadRepoScopedNumbers(baseKey: string, repo: string): number[] {
+  if (!repo) {
+    return [];
+  }
+  const key = `${baseKey}:${repo}`;
+  if (appStorage.getItem(key) === null) {
+    const legacy = appStorage.getItem(baseKey);
+    if (legacy !== null) {
+      appStorage.setItem(key, legacy);
+      appStorage.removeItem(baseKey);
+    }
+  }
+  return loadJson<number[]>(key, []);
+}
 
-  const reorder = useCallback((newOrder: number[]) => {
-    setOrder(newOrder);
-    saveJson(ORDER_KEY, newOrder);
-  }, []);
+export function saveRepoScopedNumbers(baseKey: string, repo: string, value: number[]) {
+  if (!repo) {
+    return;
+  }
+  saveJson(`${baseKey}:${repo}`, value);
+}
+
+export function usePrOrder(repo: string) {
+  const [order, setOrder] = useState<number[]>(() => loadRepoScopedNumbers(ORDER_KEY, repo));
+
+  useEffect(() => {
+    setOrder(loadRepoScopedNumbers(ORDER_KEY, repo));
+  }, [repo]);
+
+  const reorder = useCallback(
+    (newOrder: number[]) => {
+      setOrder(newOrder);
+      saveRepoScopedNumbers(ORDER_KEY, repo, newOrder);
+    },
+    [repo],
+  );
 
   const getRank = useCallback(
     (prNumber: number): number | null => {
@@ -40,26 +71,36 @@ export function usePrOrder() {
   return { order, reorder, getRank };
 }
 
-export function useHiddenPrs() {
-  const [hidden, setHidden] = useState<Set<number>>(() => new Set(loadJson<number[]>(HIDDEN_KEY, [])));
+export function useHiddenPrs(repo: string) {
+  const [hidden, setHidden] = useState<Set<number>>(() => new Set(loadRepoScopedNumbers(HIDDEN_KEY, repo)));
 
-  const hide = useCallback((prNumber: number) => {
-    setHidden((prev) => {
-      const next = new Set(prev);
-      next.add(prNumber);
-      saveJson(HIDDEN_KEY, [...next]);
-      return next;
-    });
-  }, []);
+  useEffect(() => {
+    setHidden(new Set(loadRepoScopedNumbers(HIDDEN_KEY, repo)));
+  }, [repo]);
 
-  const unhide = useCallback((prNumber: number) => {
-    setHidden((prev) => {
-      const next = new Set(prev);
-      next.delete(prNumber);
-      saveJson(HIDDEN_KEY, [...next]);
-      return next;
-    });
-  }, []);
+  const hide = useCallback(
+    (prNumber: number) => {
+      setHidden((prev) => {
+        const next = new Set(prev);
+        next.add(prNumber);
+        saveRepoScopedNumbers(HIDDEN_KEY, repo, [...next]);
+        return next;
+      });
+    },
+    [repo],
+  );
+
+  const unhide = useCallback(
+    (prNumber: number) => {
+      setHidden((prev) => {
+        const next = new Set(prev);
+        next.delete(prNumber);
+        saveRepoScopedNumbers(HIDDEN_KEY, repo, [...next]);
+        return next;
+      });
+    },
+    [repo],
+  );
 
   const isHidden = useCallback((prNumber: number) => hidden.has(prNumber), [hidden]);
 

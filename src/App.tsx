@@ -170,8 +170,8 @@ export function App() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const { order, reorder, getRank } = usePrOrder();
-  const { hide, unhide, isHidden, hiddenSet } = useHiddenPrs();
+  const { order, reorder, getRank } = usePrOrder(repo.trim());
+  const { hide, unhide, isHidden, hiddenSet } = useHiddenPrs(repo.trim());
   const { active, dismissed, unreadCount, fetchNotifications, dismiss, dismissClosed, markRead, readIds } =
     useNotifications(repo);
 
