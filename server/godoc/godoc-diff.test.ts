@@ -3,7 +3,7 @@ import { diffGoDocItems } from "./godoc-diff";
 import type { GoDocItem } from "./godoc";
 
 function item(kind: GoDocItem["kind"], name: string, decl = `${kind} ${name}`, docText = ""): GoDocItem {
-  return { kind, name, decl, docText, docHtml: "" };
+  return { kind, name, decl, docText, docHtml: "", file: "a.go", startLine: 1, endLine: 1 };
 }
 
 describe("diffGoDocItems", () => {

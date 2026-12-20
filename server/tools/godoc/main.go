@@ -11,6 +11,7 @@ import (
 	"go/printer"
 	"go/token"
 	"os"
+	"path"
 	"sort"
 	"strings"
 )
@@ -31,6 +32,10 @@ type Item struct {
 	Decl    string `json:"decl"`
 	DocText string `json:"docText"`
 	DocHTML string `json:"docHtml"`
+	// 宣言のあるファイル（リポジトリの直下からのパス）と、doc コメントの先頭から本体の末尾までの行（両端を含む）
+	File      string `json:"file"`
+	StartLine int    `json:"startLine"`
+	EndLine   int    `json:"endLine"`
 }
 
 type PackageDoc struct {
@@ -82,17 +87,25 @@ func extract(in PackageInput) []PackageDoc {
 	docs := []PackageDoc{}
 	for _, name := range names {
 		files := byPkg[name]
+		// go/doc は関数の doc コメントを AST から外すので、行の範囲を求めるためのコメントは先に集めておく
+		rangeComments := allComments(files)
 		pkg, err := doc.NewFromFiles(fset, files, in.Dir)
 		if err != nil {
 			continue
 		}
-		docs = append(docs, toPackageDoc(in.Dir, pkg, fset, allComments(files)))
+		docs = append(docs, toPackageDoc(in.Dir, pkg, fset, allComments(files), rangeComments))
 	}
 	return docs
 }
 
-func toPackageDoc(dir string, pkg *doc.Package, fset *token.FileSet, comments []*ast.CommentGroup) PackageDoc {
-	p := &docPrinter{pkg: pkg, fset: fset, comments: comments}
+func toPackageDoc(
+	dir string,
+	pkg *doc.Package,
+	fset *token.FileSet,
+	comments []*ast.CommentGroup,
+	rangeComments []*ast.CommentGroup,
+) PackageDoc {
+	p := &docPrinter{pkg: pkg, fset: fset, comments: comments, rangeComments: rangeComments, dir: dir}
 	items := []Item{}
 	for _, v := range pkg.Consts {
 		items = append(items, p.value("const", v))
@@ -101,7 +114,7 @@ func toPackageDoc(dir string, pkg *doc.Package, fset *token.FileSet, comments []
 		items = append(items, p.value("var", v))
 	}
 	for _, t := range pkg.Types {
-		items = append(items, p.item("type", t.Name, t.Decl, t.Doc))
+		items = append(items, p.item("type", t.Name, t.Decl, t.Decl, t.Doc))
 		for _, v := range t.Consts {
 			items = append(items, p.value("const", v))
 		}
@@ -132,26 +145,49 @@ type docPrinter struct {
 	pkg      *doc.Package
 	fset     *token.FileSet
 	comments []*ast.CommentGroup
+	// go/doc が AST から外す前のコメント。doc コメントの位置を探すのに使う
+	rangeComments []*ast.CommentGroup
+	dir           string
 }
 
 func (p *docPrinter) value(kind string, v *doc.Value) Item {
-	return p.item(kind, strings.Join(v.Names, ", "), v.Decl, v.Doc)
+	return p.item(kind, strings.Join(v.Names, ", "), v.Decl, v.Decl, v.Doc)
 }
 
 func (p *docPrinter) fn(kind, name string, f *doc.Func) Item {
 	// 本体と doc コメントを除いた signature だけを出す
 	decl := &ast.FuncDecl{Recv: f.Decl.Recv, Name: f.Decl.Name, Type: f.Decl.Type}
-	return p.item(kind, name, decl, f.Doc)
+	return p.item(kind, name, decl, f.Decl, f.Doc)
 }
 
-func (p *docPrinter) item(kind, name string, decl ast.Decl, docText string) Item {
+// shown は出力する宣言、whole は行の範囲を求める元の宣言（関数なら本体を含む）
+func (p *docPrinter) item(kind, name string, shown ast.Decl, whole ast.Node, docText string) Item {
+	file, startLine, endLine := p.lineRange(whole)
 	return Item{
-		Kind:    kind,
-		Name:    name,
-		Decl:    p.print(decl),
-		DocText: docText,
-		DocHTML: string(p.pkg.HTML(docText)),
+		Kind:      kind,
+		Name:      name,
+		Decl:      p.print(shown),
+		DocText:   docText,
+		DocHTML:   string(p.pkg.HTML(docText)),
+		File:      file,
+		StartLine: startLine,
+		EndLine:   endLine,
 	}
+}
+
+// go/doc は宣言の Doc を AST から外すので、宣言の直前の行で終わるコメントを doc コメントとみなして範囲に含める
+func (p *docPrinter) lineRange(node ast.Node) (string, int, int) {
+	start := p.fset.Position(node.Pos())
+	end := p.fset.Position(node.End())
+	startLine := start.Line
+	for _, c := range p.rangeComments {
+		cEnd := p.fset.Position(c.End())
+		if cEnd.Filename == start.Filename && cEnd.Line == start.Line-1 {
+			startLine = p.fset.Position(c.Pos()).Line
+			break
+		}
+	}
+	return path.Join(p.dir, start.Filename), startLine, end.Line
 }
 
 // struct フィールドのコメントも残すため、ファイルのコメントと一緒に出力する（decl 自身の doc は除く）

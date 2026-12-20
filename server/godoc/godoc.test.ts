@@ -84,4 +84,26 @@ describe("extractGoDocs", () => {
     ]);
     expect(pkg.items.map((i) => i.name)).toContain("NewUser");
   });
+
+  it("関数の宣言に、リポジトリの直下からのファイルのパスと、doc コメントの先頭から本体の末尾までの行の範囲が付く", async () => {
+    const [pkg] = await extractGoDocs([{ dir: "internal/user", files: [{ name: "user.go", content: SRC }] }]);
+    const newUser = pkg.items.find((i) => i.name === "NewUser");
+    expect(newUser).toMatchObject({ file: "internal/user/user.go", startLine: 14, endLine: 15 });
+  });
+
+  it("メソッド・型・定数の宣言にも、同じく行の範囲が付く", async () => {
+    const [pkg] = await extractGoDocs([{ dir: "u", files: [{ name: "user.go", content: SRC }] }]);
+    const range = (name: string) => {
+      const i = pkg.items.find((item) => item.name === name);
+      return [i?.file, i?.startLine, i?.endLine];
+    };
+    expect(range("User.Rename")).toEqual(["u/user.go", 17, 18]);
+    expect(range("User")).toEqual(["u/user.go", 7, 12]);
+    expect(range("MaxName")).toEqual(["u/user.go", 4, 5]);
+  });
+
+  it("リポジトリ直下のパッケージでは、ファイル名だけになる", async () => {
+    const [pkg] = await extractGoDocs([{ dir: ".", files: [{ name: "user.go", content: SRC }] }]);
+    expect(pkg.items[0].file).toBe("user.go");
+  });
 });

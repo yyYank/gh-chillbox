@@ -12,6 +12,10 @@ export type GoDocItem = {
   decl: string;
   docText: string;
   docHtml: string;
+  // 宣言のあるファイル（リポジトリの直下からのパス）と、doc コメントの先頭から本体の末尾までの行（両端を含む）
+  file: string;
+  startLine: number;
+  endLine: number;
 };
 
 export type GoPackageDoc = {

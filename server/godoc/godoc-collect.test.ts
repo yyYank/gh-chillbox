@@ -3,7 +3,7 @@ import { goPackageDirs, pairPackages } from "./godoc-collect";
 import type { GoPackageDoc, GoDocItem } from "./godoc";
 
 function item(name: string, decl = `func ${name}()`): GoDocItem {
-  return { kind: "func", name, decl, docText: "", docHtml: "" };
+  return { kind: "func", name, decl, docText: "", docHtml: "", file: "a.go", startLine: 1, endLine: 1 };
 }
 
 function pkg(dir: string, name: string, items: GoDocItem[]): GoPackageDoc {
