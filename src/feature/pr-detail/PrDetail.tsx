@@ -9,6 +9,7 @@ import { toggleFolderSelection } from "./file-tree";
 import { isSectionContentShown, type MobilePreview } from "./mobile-preview";
 import { ChatPanel } from "../chat/ChatPanel";
 import { DiffPanel } from "../pr-diff/DiffPanel";
+import { usePrViewed } from "../pr-diff/usePrViewed";
 import { MarpDeck } from "../pr-diff/MarpPreview";
 import { embedAttachmentMedia, proxyImageUrls, renderGithubCommentHtml } from "./attachment-media";
 import { renderMarkdown } from "../markdown/safe-html";
@@ -135,6 +136,8 @@ export function PrDetail({
     }
   });
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
+  // GitHub の viewed の状態。Diff と左のファイル一覧の両方で使う
+  const viewed = usePrViewed(repo, prNumber);
   const [quotedText, setQuotedText] = useState<string | null>(null);
   const [quotedFromRewritten, setQuotedFromRewritten] = useState(false);
   // タブ状態は localStorage に保存しない（復元するとPRを開くたびに claude -p が走るため）
@@ -823,6 +826,7 @@ export function PrDetail({
               prBody={data?.body ?? ""}
               onFileHeaderClick={handleDiffFileHeaderClick}
               drawerSlot={active ? drawerDiffSlot : null}
+              viewed={viewed}
             />
           ) : (
             <div className="insight-panel">

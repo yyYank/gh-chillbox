@@ -23,7 +23,8 @@ import { buildThreadAnchor, lineLabel, type ThreadAnchor, type ThreadMessage } f
 import { loadThreads, appendThreadMessage, removeThread, type ThreadMap } from "./diff-thread-storage";
 import { DiffThreadView } from "./DiffThreadView";
 import { initSession, useSession } from "../session-store/session-store";
-import { countViewed, resolveCollapsed, type FoldRecords, type ViewedStates } from "./diff-viewed";
+import { countViewed, resolveCollapsed, type FoldRecords } from "./diff-viewed";
+import type { PrViewed } from "./usePrViewed";
 import { languageFromPath, highlightLine } from "./diff-highlight";
 import { stepFontSize, parseFontSize } from "./diff-font-size";
 import { isMarkdown } from "./diff-markdown";
@@ -58,6 +59,8 @@ type Props = {
   onFileHeaderClick?: (path: string) => void;
   // モバイルで絞り込み欄を出すサイドドロワー内の置き場所
   drawerSlot?: HTMLElement | null;
+  // GitHub の viewed の状態。左のファイル一覧と共有するため PR 詳細が持つ
+  viewed: PrViewed;
 };
 
 function loadFoldRecords(repo: string, prNumber: number): FoldRecords {
@@ -78,7 +81,15 @@ function saveFoldRecords(repo: string, prNumber: number, records: FoldRecords) {
 const MD_MODES = ["raw", "preview", "slide"] as const;
 type MdMode = (typeof MD_MODES)[number];
 
-export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHeaderClick, drawerSlot = null }: Props) {
+export function DiffPanel({
+  repo,
+  prNumber,
+  prTitle = "",
+  prBody = "",
+  onFileHeaderClick,
+  drawerSlot = null,
+  viewed,
+}: Props) {
   const [diff, setDiff] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -91,8 +102,7 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
   const [threads, setThreads] = useSession<ThreadMap>(threadsKey, {});
   const [pending, setPending] = useState<ThreadAnchor | null>(null);
   const [lineSelection, setLineSelection] = useState<LineSelection | null>(null);
-  const [pullRequestId, setPullRequestId] = useState<string | null>(null);
-  const [viewedStates, setViewedStates] = useState<ViewedStates>({});
+  const { pullRequestId, viewedStates, setViewed } = viewed;
   // viewed の状態が取れるまでは、自分の開け閉めの記録だけで決める
   const collapsedFiles = useMemo(
     () => resolveCollapsed(foldRecords, pullRequestId ? viewedStates : null),
@@ -195,47 +205,21 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
   };
   const mdModeOf = (path: string): MdMode => mdModes.get(path) ?? "raw";
 
-  useEffect(() => {
-    setPullRequestId(null);
-    setViewedStates({});
-    const params = new URLSearchParams({ repo, number: String(prNumber) });
-    fetch(`/api/pr-viewed?${params}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data) {
-          return;
-        }
-        setPullRequestId(data.pullRequestId);
-        setViewedStates(data.states);
-      })
-      .catch(() => {});
-  }, [repo, prNumber]);
-
   // GitHub の Files changed と同じく、viewed にしたら畳み、外したら開く
   const toggleViewed = useCallback(
-    (path: string, viewed: boolean) => {
+    (path: string, nextViewed: boolean) => {
       if (!pullRequestId) {
         return;
       }
       const prevState = viewedStates[path];
-      setViewedStates((s) => ({ ...s, [path]: viewed ? "VIEWED" : "UNVIEWED" }));
-      setCollapsed(path, viewed, viewed);
-      fetch("/api/pr-viewed", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pullRequestId, path, viewed }),
-      })
-        .then((res) => {
-          if (!res.ok) {
-            throw new Error(`API error: ${res.status}`);
-          }
-        })
-        .catch(() => {
-          setViewedStates((s) => ({ ...s, [path]: prevState }));
-          setCollapsed(path, !viewed, prevState === "VIEWED");
-        });
+      setCollapsed(path, nextViewed, nextViewed);
+      setViewed(path, nextViewed).then((ok) => {
+        if (!ok) {
+          setCollapsed(path, !nextViewed, prevState === "VIEWED");
+        }
+      });
     },
-    [pullRequestId, viewedStates, setCollapsed],
+    [pullRequestId, viewedStates, setViewed, setCollapsed],
   );
 
   useEffect(() => {
