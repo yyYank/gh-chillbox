@@ -12,6 +12,7 @@ import { languageFromPath, highlightLine } from "./diff-highlight";
 import { stepFontSize, parseFontSize } from "./diff-font-size";
 import { isMarkdown } from "./diff-markdown";
 import { headerClickAction } from "./diff-header-click";
+import { pathStructure } from "./diff-path-structure";
 import { MarkdownPreview } from "./MarkdownPreview";
 import { MarpPreview } from "./MarpPreview";
 import { clickLine, isLineSelected, selectionRange, type LineSelection } from "./diff-line-selection";
@@ -417,7 +418,7 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
                   >
                     {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                   </button>
-                  <span className="diff-file-path">{file.path}</span>
+                  <DiffFilePath path={file.path} prevPath={filteredFiles[i - 1]?.path ?? null} />
                   {isMarkdown(file.path) && (
                     <span className="diff-md-mode" onClick={(e) => e.stopPropagation()}>
                       {MD_MODES.map((mode) => (
@@ -542,5 +543,23 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
           document.body,
         )}
     </div>
+  );
+}
+
+// パスを階層ごとの span に分ける。スマホ幅だけ CSS で直前のファイルと変わった階層を強調する
+function DiffFilePath({ path, prevPath }: { path: string; prevPath: string | null }) {
+  const { dirs, fileName } = pathStructure(path, prevPath);
+  return (
+    <span className="diff-file-path">
+      <span className="diff-path-inner">
+        {dirs.map((dir, i) => (
+          <Fragment key={i}>
+            <span className={dir.shared ? "diff-path-dir" : "diff-path-dir diff-path-dir-changed"}>{dir.name}</span>
+            <span className="diff-path-sep">/</span>
+          </Fragment>
+        ))}
+        <span className="diff-path-file">{fileName}</span>
+      </span>
+    </span>
   );
 }

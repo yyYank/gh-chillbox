@@ -610,6 +610,33 @@ th.col-rank {
     font-size: 14px;
     cursor: pointer;
   }
+  /* ファイル見出しのパスを階層で見せる。直前のファイルと共通の階層は薄く、変わった階層から強調する */
+  .diff-file-path {
+    direction: rtl;
+    text-align: left;
+  }
+  /* 長いパスは先頭側を省略して、ファイル名に近い階層を残す */
+  .diff-path-inner {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .diff-path-dir {
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .diff-path-dir-changed {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .diff-path-sep {
+    color: var(--text-muted);
+    font-weight: 400;
+    opacity: 0.6;
+  }
+  .diff-path-file {
+    color: var(--text);
+    font-weight: 700;
+  }
   /* ファイル見出しのパスを広く見せるため、Viewed はチェックだけにする */
   .diff-file-header .diff-viewed {
     padding-left: 8px;
