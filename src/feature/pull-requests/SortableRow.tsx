@@ -12,7 +12,7 @@ type Props = {
   reviewers: string;
   formatDate: (iso: string) => string;
   onContextMenu: (e: React.MouseEvent) => void;
-  onDetail: (prNumber: number) => void;
+  onDetail: (pr: PR) => void;
   onHide: (prNumber: number) => void;
   memo: string;
   onMemoChange: (prNumber: number, text: string) => void;
@@ -48,7 +48,7 @@ export function SortableRow({
       style={style}
       className={`sortable-row${pr.isDraft ? " draft" : ""}`}
       onContextMenu={onContextMenu}
-      onClick={() => onDetail(pr.number)}
+      onClick={() => onDetail(pr)}
       onTouchStart={onTouchStart as React.TouchEventHandler | undefined}
     >
       <td className="col-drag" {...attributes} {...handleListeners} onClick={(e) => e.stopPropagation()}>
@@ -96,7 +96,7 @@ export function SortableRow({
           onClick={(e) => {
             // 行の onClick と二重に別タブが開かないようにする
             e.stopPropagation();
-            onDetail(pr.number);
+            onDetail(pr);
           }}
           title="PR詳細"
         >

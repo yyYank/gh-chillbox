@@ -10,7 +10,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Bell, RotateCcw, Sun, Moon, ChevronUp, ChevronDown, Timer, Menu, ListFilter, Settings } from "lucide-react";
-import type { PR, Filter } from "./types";
+import { parsePrKey, prKey, type PR, type Filter, type PrRef } from "./types";
 import { usePrOrder, useHiddenPrs } from "./useLocalData";
 import { useNotifications } from "./feature/notifications/useNotifications";
 import { ContextMenu } from "./feature/pull-requests/ContextMenu";
@@ -19,7 +19,7 @@ import { NotificationDrawer } from "./feature/notifications/NotificationDrawer";
 import { PrDetail } from "./feature/pr-detail/PrDetail";
 import { PrTabBar } from "./feature/pr-detail/PrTabBar";
 import { broadcastChat } from "./feature/chat/chat-store";
-import { addTab, closeTab, closeTabs, fetchClosedPrs, moveTab, parseTabs } from "./feature/pr-detail/pr-tabs";
+import { addTab, closeTab, closeTabs, fetchClosedPrs, loadTabKeys, moveTab } from "./feature/pr-detail/pr-tabs";
 import "./App.css";
 import headerIcon from "./assets/icon.png";
 import headerIconDark from "./assets/icon-dark.png";
@@ -28,13 +28,14 @@ import headerLogoDark from "./assets/logo-dark.png";
 import { setMemo, parseMemos, memoStorageKey, type PrMemos } from "./feature/pull-requests/pr-memo";
 import { MemoCell } from "./feature/pull-requests/MemoCell";
 import { AuthorAvatar } from "./feature/pull-requests/AuthorAvatar";
-import { openPrDetailInNewTab } from "./feature/pull-requests/open-pr-detail";
+import { openPrDetailInNewTab, prDetailUrl, prRefFromSearch } from "./feature/pull-requests/open-pr-detail";
 import { appStorage } from "./app-storage";
 
 const REPO_STORAGE_KEY = "gh-chillbox:repo";
 const REPO_HISTORY_KEY = "gh-chillbox:repo-history";
 const THEME_STORAGE_KEY = "gh-chillbox:theme";
 const HEADER_COLLAPSED_KEY = "gh-chillbox:header-collapsed";
+const PR_TABS_KEY = "gh-chillbox:pr-tabs";
 
 type Theme = "light" | "dark";
 
@@ -56,16 +57,21 @@ function loadRepo(): string {
   }
 }
 
-function prTabsStorageKey(repo: string): string {
+// 古いタブはリポジトリ単位のキーに番号だけで保存していた
+function legacyPrTabsStorageKey(repo: string): string {
   return `gh-chillbox:${repo}:pr-tabs`;
 }
 
-function loadPrTabs(repo: string): number[] {
+function loadPrTabs(repo: string): string[] {
   try {
-    return parseTabs(appStorage.getItem(prTabsStorageKey(repo)));
+    return loadTabKeys(appStorage.getItem(PR_TABS_KEY), appStorage.getItem(legacyPrTabsStorageKey(repo)), repo);
   } catch {
     return [];
   }
+}
+
+function selectedPrFromLocation(currentRepo: string): PrRef | null {
+  return location.pathname === "/pr-detail" ? prRefFromSearch(location.search, currentRepo) : null;
 }
 
 function loadHeaderCollapsed(): boolean {
@@ -91,6 +97,15 @@ function saveRepoHistory(history: string[]) {
   } catch {}
 }
 
+// タブの PR をリポジトリごとの番号にまとめる(リポジトリ単位の API を呼ぶため)
+function groupByRepo(refs: PrRef[]): [string, number[]][] {
+  const groups = new Map<string, number[]>();
+  for (const ref of refs) {
+    groups.set(ref.repo, [...(groups.get(ref.repo) ?? []), ref.number]);
+  }
+  return [...groups.entries()];
+}
+
 export function App() {
   const [prs, setPrs] = useState<PR[]>([]);
   const [filter, setFilter] = useState<Filter>("reviewer-me");
@@ -113,13 +128,11 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [prTitle, setPrTitle] = useState<string | null>(null);
   const [headerCollapsed, setHeaderCollapsed] = useState(loadHeaderCollapsed);
-  const [selectedPr, setSelectedPr] = useState<number | null>(() => {
-    if (location.pathname === "/pr-detail") {
-      const id = new URLSearchParams(location.search).get("id");
-      return id ? parseInt(id, 10) : null;
-    }
-    return null;
-  });
+  const [selectedPr, setSelectedPr] = useState<PrRef | null>(() => selectedPrFromLocation(loadRepo().trim()));
+  const selectedKey = selectedPr === null ? null : prKey(selectedPr);
+  // 戻る・進むで repo の無い古い URL に戻ったときも、今のリポジトリの PR として開く
+  const repoRef = useRef(repo);
+  repoRef.current = repo;
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -137,10 +150,20 @@ export function App() {
   // たたむのは PR 詳細の画面だけ。一覧の画面ではリポジトリ選択を常に出す
   const headerRowsHidden = headerCollapsed && selectedPr !== null;
 
-  const navigateToPr = useCallback((prNumber: number) => {
-    setSelectedPr(prNumber);
-    history.pushState({ pr: prNumber }, "", `/pr-detail?id=${prNumber}`);
+  const navigateToPr = useCallback((ref: PrRef) => {
+    setSelectedPr(ref);
+    history.pushState({ pr: prKey(ref) }, "", prDetailUrl(ref));
   }, []);
+
+  const navigateToTab = useCallback(
+    (tabKey: string) => {
+      const ref = parsePrKey(tabKey);
+      if (ref) {
+        navigateToPr(ref);
+      }
+    },
+    [navigateToPr],
+  );
 
   const navigateToList = useCallback(() => {
     setSelectedPr(null);
@@ -148,14 +171,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const onPopState = () => {
-      if (location.pathname === "/pr-detail") {
-        const id = new URLSearchParams(location.search).get("id");
-        setSelectedPr(id ? parseInt(id, 10) : null);
-      } else {
-        setSelectedPr(null);
-      }
-    };
+    const onPopState = () => setSelectedPr(selectedPrFromLocation(repoRef.current.trim()));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
@@ -247,86 +263,105 @@ export function App() {
     }
   }, [memoRepo]);
 
-  const [prTabs, setPrTabs] = useState<number[]>(() => loadPrTabs(repo.trim()));
+  // タブはリポジトリをまたいで並べるので、PR の鍵(owner/repo#番号)で持つ
+  const [prTabs, setPrTabs] = useState<string[]>(() => loadPrTabs(repo.trim()));
   // 一度表示したタブだけを裏で開いたままにする(保存済みタブを起動時に一斉に読み込まないため)
-  const [mountedTabs, setMountedTabs] = useState<Set<number>>(new Set());
-  const [tabTitles, setTabTitles] = useState<Record<number, string>>({});
+  const [mountedTabs, setMountedTabs] = useState<Set<string>>(new Set());
+  const [tabTitles, setTabTitles] = useState<Record<string, string>>({});
 
-  const updatePrTabs = useCallback(
-    (update: (prev: number[]) => number[]) => {
-      setPrTabs((prev) => {
-        const next = update(prev);
-        try {
-          appStorage.setItem(prTabsStorageKey(memoRepo), JSON.stringify(next));
-        } catch {}
-        return next;
-      });
-    },
-    [memoRepo],
-  );
+  const updatePrTabs = useCallback((update: (prev: string[]) => string[]) => {
+    setPrTabs((prev) => {
+      const next = update(prev);
+      try {
+        appStorage.setItem(PR_TABS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
-    setPrTabs(loadPrTabs(memoRepo));
-    setMountedTabs(new Set());
-    setTabTitles({});
-  }, [memoRepo]);
-
-  useEffect(() => {
-    if (selectedPr === null) {
+    if (selectedKey === null) {
       return;
     }
-    updatePrTabs((prev) => addTab(prev, selectedPr));
-    setMountedTabs((prev) => (prev.has(selectedPr) ? prev : new Set(prev).add(selectedPr)));
-  }, [selectedPr, updatePrTabs]);
+    updatePrTabs((prev) => addTab(prev, selectedKey));
+    setMountedTabs((prev) => (prev.has(selectedKey) ? prev : new Set(prev).add(selectedKey)));
+  }, [selectedKey, updatePrTabs]);
 
-  const visibleTabs = selectedPr === null ? prTabs : addTab(prTabs, selectedPr);
+  const visibleTabs = selectedKey === null ? prTabs : addTab(prTabs, selectedKey);
+  const visibleTabRefs = visibleTabs.map(parsePrKey).filter((ref): ref is PrRef => ref !== null);
 
   const handleCloseTab = useCallback(
-    (prNumber: number) => {
-      const result = closeTab(visibleTabs, prNumber, selectedPr);
+    (tabKey: string) => {
+      const result = closeTab(visibleTabs, tabKey, selectedKey);
       updatePrTabs(() => result.tabs);
       setMountedTabs((prev) => {
         const next = new Set(prev);
-        next.delete(prNumber);
+        next.delete(tabKey);
         return next;
       });
-      if (prNumber === selectedPr) {
+      if (tabKey === selectedKey) {
         if (result.active === null) {
           navigateToList();
         } else {
-          navigateToPr(result.active);
+          navigateToTab(result.active);
         }
       }
     },
-    [visibleTabs, selectedPr, updatePrTabs, navigateToList, navigateToPr],
+    [visibleTabs, selectedKey, updatePrTabs, navigateToList, navigateToTab],
   );
 
-  const handleFindClosedTabs = useCallback(() => fetchClosedPrs(repo, visibleTabs), [repo, visibleTabs]);
+  // close・merge 済みかはリポジトリごとに確かめる
+  const handleFindClosedTabs = useCallback(async () => {
+    const closed = await Promise.all(
+      groupByRepo(visibleTabRefs).map(async ([r, numbers]) =>
+        (await fetchClosedPrs(r, numbers)).map((number) => prKey({ repo: r, number })),
+      ),
+    );
+    return closed.flat();
+  }, [visibleTabRefs]);
 
   // 確認ダイアログを出している間にタブが変わっても、今開いているタブだけを閉じる
   const handleCloseTabs = useCallback(
-    (closed: number[]) => {
-      const result = closeTabs(visibleTabs, closed, selectedPr);
+    (closed: string[]) => {
+      const result = closeTabs(visibleTabs, closed, selectedKey);
       updatePrTabs(() => result.tabs);
-      setMountedTabs((prev) => new Set([...prev].filter((n) => !closed.includes(n))));
-      if (selectedPr !== null && closed.includes(selectedPr)) {
+      setMountedTabs((prev) => new Set([...prev].filter((k) => !closed.includes(k))));
+      if (selectedKey !== null && closed.includes(selectedKey)) {
         if (result.active === null) {
           navigateToList();
         } else {
-          navigateToPr(result.active);
+          navigateToTab(result.active);
         }
       }
     },
-    [visibleTabs, selectedPr, updatePrTabs, navigateToList, navigateToPr],
+    [visibleTabs, selectedKey, updatePrTabs, navigateToList, navigateToTab],
   );
 
-  const handleTabLoaded = useCallback((prNumber: number, title: string) => {
-    setTabTitles((prev) => (prev[prNumber] === title ? prev : { ...prev, [prNumber]: title }));
+  const handleBroadcast = useCallback(
+    async (question: string, options: { skipWithHistory: boolean; skipApproved: boolean }) => {
+      const results = await Promise.all(
+        groupByRepo(visibleTabRefs).map(async ([r, numbers]) => {
+          const { sent, skipped } = await broadcastChat(r, numbers, question, options);
+          const toKeys = (ns: number[]) => ns.map((number) => prKey({ repo: r, number }));
+          return { sent: toKeys(sent), skipped: toKeys(skipped) };
+        }),
+      );
+      return { sent: results.flatMap((x) => x.sent), skipped: results.flatMap((x) => x.skipped) };
+    },
+    [visibleTabRefs],
+  );
+
+  const handleTabLoaded = useCallback((tabKey: string, title: string) => {
+    setTabTitles((prev) => (prev[tabKey] === title ? prev : { ...prev, [tabKey]: title }));
   }, []);
 
   const handleTabReorder = useCallback(
-    (from: number, to: number) => updatePrTabs((prev) => moveTab(prev, from, to)),
+    (from: string, to: string) => updatePrTabs((prev) => moveTab(prev, from, to)),
     [updatePrTabs],
+  );
+
+  const tabMemos = Object.fromEntries(
+    visibleTabRefs.filter((ref) => ref.repo === memoRepo).map((ref) => [prKey(ref), memos[ref.number] ?? ""]),
   );
 
   const updateMemo = useCallback(
@@ -492,11 +527,11 @@ export function App() {
           <span className="header-pr-title">
             {prTitle.replace(/ #\d+$/, "")}{" "}
             <a
-              href={`https://github.com/${repo.trim()}/pull/${selectedPr}/changes`}
+              href={`https://github.com/${selectedPr.repo}/pull/${selectedPr.number}/changes`}
               target="_blank"
               rel="noopener noreferrer"
             >
-              #{selectedPr}
+              #{selectedPr.number}
             </a>
           </span>
         )}
@@ -603,13 +638,13 @@ export function App() {
       {selectedPr !== null && visibleTabs.length > 1 && (
         <PrTabBar
           tabs={visibleTabs}
-          active={selectedPr}
+          active={selectedKey}
           titles={tabTitles}
-          memos={memos}
-          onSelect={navigateToPr}
+          memos={tabMemos}
+          onSelect={navigateToTab}
           onClose={handleCloseTab}
           onReorder={handleTabReorder}
-          onBroadcast={(question, options) => broadcastChat(repo, visibleTabs, question, options)}
+          onBroadcast={handleBroadcast}
           onFindClosed={handleFindClosedTabs}
           onCloseTabs={handleCloseTabs}
         />
@@ -630,18 +665,18 @@ export function App() {
         </>
       )}
       {/* 開いたタブは一覧に戻っても裏で保持し、chat やスクロール位置を残す */}
-      {visibleTabs
-        .filter((n) => mountedTabs.has(n) || n === selectedPr)
-        .map((n) => (
-          <div key={`${memoRepo}:${n}`} hidden={n !== selectedPr}>
+      {visibleTabRefs
+        .filter((ref) => mountedTabs.has(prKey(ref)) || prKey(ref) === selectedKey)
+        .map((ref) => (
+          <div key={prKey(ref)} hidden={prKey(ref) !== selectedKey}>
             <PrDetail
-              repo={memoRepo}
-              prNumber={n}
+              repo={ref.repo}
+              prNumber={ref.number}
               onBack={navigateToList}
               onTitleChange={setPrTitle}
-              onLoaded={(title) => handleTabLoaded(n, title)}
+              onLoaded={(title) => handleTabLoaded(prKey(ref), title)}
               toolbarHidden={headerRowsHidden}
-              active={n === selectedPr}
+              active={prKey(ref) === selectedKey}
               headerPaneSlot={headerPaneSlot}
               drawerDiffSlot={drawerDiffSlot}
               drawerDetailSlot={drawerDetailSlot}

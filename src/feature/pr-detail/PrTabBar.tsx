@@ -5,6 +5,7 @@ import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dn
 import { CSS } from "@dnd-kit/utilities";
 import { ListX, MessagesSquare, Send, X } from "lucide-react";
 import { closeConfirmMessage, tabToastText, tabTooltip } from "./pr-tabs";
+import { parsePrKey } from "../../types";
 import { useIsMobile } from "./viewport";
 import { Tooltip } from "./Tooltip";
 import { BroadcastPresets } from "../chat/BroadcastPresets";
@@ -12,21 +13,26 @@ import { BroadcastPresets } from "../chat/BroadcastPresets";
 // diff のファイル見出しのトーストと同じ長さだけ出す
 const TAB_TOAST_MS = 2500;
 
+// タブは PR の鍵(owner/repo#番号)で扱う
 type Props = {
-  tabs: number[];
-  active: number | null;
-  titles: Record<number, string>;
-  memos: Record<number, string>;
-  onSelect: (prNumber: number) => void;
-  onClose: (prNumber: number) => void;
-  onReorder: (from: number, to: number) => void;
+  tabs: string[];
+  active: string | null;
+  titles: Record<string, string>;
+  memos: Record<string, string>;
+  onSelect: (tabKey: string) => void;
+  onClose: (tabKey: string) => void;
+  onReorder: (from: string, to: string) => void;
   onBroadcast: (
     question: string,
     options: { skipWithHistory: boolean; skipApproved: boolean },
-  ) => Promise<{ sent: number[]; skipped: number[] }>;
-  onFindClosed: () => Promise<number[]>;
-  onCloseTabs: (prNumbers: number[]) => void;
+  ) => Promise<{ sent: string[]; skipped: string[] }>;
+  onFindClosed: () => Promise<string[]>;
+  onCloseTabs: (tabKeys: string[]) => void;
 };
+
+function tabNumber(tabKey: string): number {
+  return parsePrKey(tabKey)?.number ?? 0;
+}
 
 // 押したときに gh で状態を確かめ、確認してから close / merge 済みの PR のタブをまとめて閉じる
 function CloseClosedTabs({
@@ -40,7 +46,7 @@ function CloseClosedTabs({
 }) {
   const [checking, setChecking] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  const [pending, setPending] = useState<number[] | null>(null);
+  const [pending, setPending] = useState<string[] | null>(null);
 
   const run = async () => {
     setChecking(true);
@@ -90,9 +96,9 @@ function CloseClosedTabs({
               </button>
             </div>
             <ul className="pr-close-confirm-list">
-              {pending.map((n) => (
-                <li key={n}>
-                  #{n} {titles[n] ?? ""}
+              {pending.map((k) => (
+                <li key={k}>
+                  #{tabNumber(k)} {titles[k] ?? ""}
                 </li>
               ))}
             </ul>
@@ -224,7 +230,7 @@ function BroadcastAsk({ onBroadcast }: { onBroadcast: Props["onBroadcast"] }) {
 }
 
 function SortableTab({
-  prNumber,
+  tabKey,
   active,
   title,
   memo,
@@ -232,15 +238,15 @@ function SortableTab({
   onSelect,
   onClose,
 }: {
-  prNumber: number;
+  tabKey: string;
   active: boolean;
   title?: string;
   memo?: string;
   dragging: boolean;
-  onSelect: (prNumber: number) => void;
-  onClose: (prNumber: number) => void;
+  onSelect: (tabKey: string) => void;
+  onClose: (tabKey: string) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: prNumber });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tabKey });
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -262,12 +268,12 @@ function SortableTab({
           className="pr-tab-label"
           role="tab"
           aria-selected={active}
-          onClick={() => onSelect(prNumber)}
+          onClick={() => onSelect(tabKey)}
         >
-          <span className="pr-tab-number">#{prNumber}</span>
+          <span className="pr-tab-number">#{tabNumber(tabKey)}</span>
           {title && <span className="pr-tab-title">{title}</span>}
         </button>
-        <button type="button" className="pr-tab-close" onClick={() => onClose(prNumber)} title="タブを閉じる">
+        <button type="button" className="pr-tab-close" onClick={() => onClose(tabKey)} title="タブを閉じる">
           <X size={12} />
         </button>
       </Tooltip>
@@ -302,10 +308,10 @@ export function PrTabBar({
     return () => clearTimeout(timer);
   }, [tabToast]);
 
-  const handleSelect = (prNumber: number) => {
-    onSelect(prNumber);
+  const handleSelect = (tabKey: string) => {
+    onSelect(tabKey);
     if (isMobile) {
-      setTabToast((prev) => ({ text: tabToastText(prNumber, titles[prNumber]), id: (prev?.id ?? 0) + 1 }));
+      setTabToast((prev) => ({ text: tabToastText(tabNumber(tabKey), titles[tabKey]), id: (prev?.id ?? 0) + 1 }));
     }
   };
 
@@ -313,7 +319,7 @@ export function PrTabBar({
     setDragging(false);
     const { active: dragActive, over } = event;
     if (over && dragActive.id !== over.id) {
-      onReorder(Number(dragActive.id), Number(over.id));
+      onReorder(String(dragActive.id), String(over.id));
     }
   };
 
@@ -328,13 +334,13 @@ export function PrTabBar({
       >
         <SortableContext items={tabs} strategy={horizontalListSortingStrategy}>
           <div className="pr-tab-bar" role="tablist">
-            {tabs.map((n) => (
+            {tabs.map((k) => (
               <SortableTab
-                key={n}
-                prNumber={n}
-                active={n === active}
-                title={titles[n]}
-                memo={memos[n]}
+                key={k}
+                tabKey={k}
+                active={k === active}
+                title={titles[k]}
+                memo={memos[k]}
                 dragging={dragging}
                 onSelect={handleSelect}
                 onClose={onClose}

@@ -4,6 +4,7 @@ import {
   closeConfirmMessage,
   closeTab,
   closeTabs,
+  loadTabKeys,
   moveTab,
   parseTabs,
   tabTooltip,
@@ -114,5 +115,23 @@ describe("tabToastText", () => {
 
   it("タイトルを読み込む前は PR 番号だけを出す", () => {
     expect(tabToastText(42, undefined)).toBe("#42");
+  });
+});
+
+describe("loadTabKeys", () => {
+  it("保存済みのタブは、PR の鍵として読む", () => {
+    expect(loadTabKeys('["o/a#1","o/b#2"]', null, "o/a")).toEqual(["o/a#1", "o/b#2"]);
+  });
+
+  it("形の合わない鍵は捨てる", () => {
+    expect(loadTabKeys('["o/a#1","x",3]', null, "o/a")).toEqual(["o/a#1"]);
+  });
+
+  it("新しいキーが無いときは、リポジトリ単位の古いタブを今のリポジトリの PR として読み替える", () => {
+    expect(loadTabKeys(null, "[3,5]", "o/a")).toEqual(["o/a#3", "o/a#5"]);
+  });
+
+  it("どちらも無いときは空を返す", () => {
+    expect(loadTabKeys(null, null, "o/a")).toEqual([]);
   });
 });

@@ -1,3 +1,5 @@
+import { parsePrKey, prKey } from "../../types";
+
 export function addTab<T>(tabs: T[], prNumber: T): T[] {
   return tabs.includes(prNumber) ? tabs : [...tabs, prNumber];
 }
@@ -64,4 +66,20 @@ export async function fetchClosedPrs(repo: string, prNumbers: number[]): Promise
 
 export function closeConfirmMessage(count: number): string {
   return `close・merge 済みの PR ${count}件のタブを閉じます`;
+}
+
+// タブはリポジトリをまたいで並べるので、PR の鍵(owner/repo#番号)で保存する。
+// 新しいキーが無いときは、リポジトリ単位で番号だけを保存していた古いタブを今のリポジトリのものとして読み替える
+export function loadTabKeys(raw: string | null, legacyRaw: string | null, repo: string): string[] {
+  if (raw === null) {
+    return repo ? parseTabs(legacyRaw).map((number) => prKey({ repo, number })) : [];
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((k): k is string => typeof k === "string" && parsePrKey(k) !== null)
+      : [];
+  } catch {
+    return [];
+  }
 }
