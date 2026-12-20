@@ -694,6 +694,37 @@ th.col-rank {
     color: var(--text);
     font-weight: 700;
   }
+  /* hunk の行は、何番目かと git が付けた文字列を出し、行番号の範囲は隠す。
+     PC 幅の既定（番号を隠す）より後に効くよう、親のクラスを付けて詳しくする */
+  .diff-hunk-content {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .diff-hunk-header {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .diff-hunk-header .diff-hunk-pos {
+    display: inline;
+    flex-shrink: 0;
+    font-style: normal;
+    font-weight: 600;
+  }
+  .diff-hunk-header .diff-hunk-range {
+    display: none;
+  }
+  .diff-hunk-header .diff-hunk-section {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .diff-hunk-header-wrapped .diff-hunk-section {
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
   /* ファイルの直上のディレクトリごとに、見出しの左端へ色の帯を付ける */
   .diff-file-header[data-dir-color="0"] {
     border-left: 4px solid var(--dir-color-0);
@@ -2817,6 +2848,11 @@ tr:hover .memo-view-empty {
   gap: 2px;
   margin-left: 8px;
   color: var(--accent);
+}
+
+/* hunk の行の番号は、スマホ幅だけで出す */
+.diff-hunk-pos {
+  display: none;
 }
 
 /* hunk の間を広げる操作 */

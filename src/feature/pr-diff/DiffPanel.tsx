@@ -16,6 +16,9 @@ import { parseDiff, type DiffFile, type DiffLine } from "./diff-parse";
 import { expandGap, gapsOf, lineCount, type ExpandDirection, type Gap } from "./diff-expand";
 import { fetchPrFileContent } from "./pr-file-content";
 import { foldRegions, visibleRows, type FoldRegion } from "./diff-indent-fold";
+import { hunkPositions, parseHunkHeader } from "./diff-hunk-header";
+
+type HunkPosition = { index: number; total: number };
 import { buildThreadAnchor, lineLabel, type ThreadAnchor, type ThreadMessage } from "./diff-threads";
 import { loadThreads, appendThreadMessage, removeThread, type ThreadMap } from "./diff-thread-storage";
 import { DiffThreadView } from "./DiffThreadView";
@@ -514,6 +517,10 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
             const regions = foldRegionsByPath.get(file.path) ?? [];
             const regionByHead = new Map(regions.map((r) => [r.headIdx, r]));
             const folded = indentFolds.get(file.path) ?? EMPTY_FOLDS;
+            // 広げて hunk の行が消えても番号が変わらないよう、最初の diff で数えて行そのものに結び付ける
+            const positionByHunk = new Map(
+              [...hunkPositions(file.lines)].map(([idx, pos]) => [file.lines[idx], pos] as const),
+            );
             const expandControls = (gap: Gap | undefined) =>
               gap && (
                 <ExpandControls
@@ -616,6 +623,7 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
                             selected={isLineSelected(lineSelection, file.path, j)}
                             highlightedHtml={highlightedLines.get(file.path)?.[j] ?? ""}
                             hunkControls={expandControls(gaps.find((g) => g.hunkIdx === j))}
+                            hunkPosition={positionByHunk.get(line)}
                             onNumClick={(shiftKey) =>
                               setLineSelection((prev) => clickLine(prev, file.path, j, shiftKey))
                             }
@@ -722,6 +730,7 @@ function DiffLineRow({
   hunkControls,
   onNumClick,
   foldToggle,
+  hunkPosition,
 }: {
   line: DiffLine;
   idx: number;
@@ -731,6 +740,8 @@ function DiffLineRow({
   onNumClick: (shiftKey: boolean) => void;
   // ブロックの始まりの行にだけ渡す、たたみこみの開け閉め
   foldToggle?: { folded: boolean; onToggle: () => void };
+  // hunk の行が、このファイルで何番目か
+  hunkPosition?: HunkPosition;
 }) {
   return (
     <div data-line-idx={idx} className={`diff-line diff-line-${line.type}${selected ? " diff-line-selected" : ""}`}>
@@ -764,14 +775,39 @@ function DiffLineRow({
         {line.type === "add" ? "+" : line.type === "del" ? "-" : line.type === "hunk" ? "" : " "}
       </span>
       {line.type === "hunk" ? (
-        <span className="diff-line-content">
+        <span className="diff-line-content diff-hunk-content">
           {hunkControls}
-          {line.content}
+          <HunkHeaderText content={line.content} position={hunkPosition} />
         </span>
       ) : (
         <span className="diff-line-content" dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
       )}
     </div>
+  );
+}
+
+// hunk の行の文字列を、番号・行番号の範囲・git が付けた文字列に分ける。
+// PC 幅では番号を隠して今と同じ並びに、スマホ幅では範囲を隠して番号と文字列を出す（App.css）
+function HunkHeaderText({ content, position }: { content: string; position?: HunkPosition }) {
+  const [wrapped, setWrapped] = useState(false);
+  const header = parseHunkHeader(content);
+  if (!header) {
+    return <>{content}</>;
+  }
+  const range = content.slice(0, content.length - header.section.length);
+  return (
+    <span
+      className={`diff-hunk-header${wrapped ? " diff-hunk-header-wrapped" : ""}`}
+      onClick={() => setWrapped((w) => !w)}
+    >
+      {position && position.total > 1 && (
+        <span className="diff-hunk-pos">
+          {position.index}/{position.total}
+        </span>
+      )}
+      <span className="diff-hunk-range">{range}</span>
+      {header.section && <span className="diff-hunk-section">{header.section}</span>}
+    </span>
   );
 }
 
