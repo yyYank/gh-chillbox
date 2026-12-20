@@ -15,3 +15,8 @@ export function prListArgs({ repo, reviewer, state }: { repo?: string; reviewer?
 
   return args;
 }
+
+// 複数のリポジトリの PR を混ぜて扱えるよう、どのリポジトリの PR かを持たせる
+export function withRepo<T extends object>(prs: T[], repo: string): (T & { repo: string })[] {
+  return prs.map((pr) => ({ ...pr, repo }));
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { prListArgs } from "./pr-list-args";
+import { prListArgs, withRepo } from "./pr-list-args";
 
 const stateOf = (args: string[]) => args[args.indexOf("--state") + 1];
 
@@ -14,5 +14,14 @@ describe("prListArgs", () => {
 
   it("想定外の state は open として扱う", () => {
     expect(stateOf(prListArgs({ repo: "o/r", state: "all" }))).toBe("open");
+  });
+});
+
+describe("withRepo", () => {
+  it("各 PR に取得したリポジトリを持たせる", () => {
+    expect(withRepo([{ number: 1 }, { number: 2 }], "o/r")).toEqual([
+      { number: 1, repo: "o/r" },
+      { number: 2, repo: "o/r" },
+    ]);
   });
 });

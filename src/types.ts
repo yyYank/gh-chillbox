@@ -1,4 +1,5 @@
 export type PR = {
+  repo: string;
   number: number;
   title: string;
   author: { login: string; is_bot: boolean };

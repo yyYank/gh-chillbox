@@ -17,7 +17,7 @@ import { targetFileParts } from "./chat/chat-target-file";
 import { isApproved } from "./approval/pr-approval";
 import { type PrState, closedPrNumbers, parsePrState } from "./pr-state/pr-state";
 import { UPLOAD_DIR, imagePromptParts, saveUploadedImage } from "./chat/chat-image";
-import { prListArgs } from "./pr-list/pr-list-args";
+import { prListArgs, withRepo } from "./pr-list/pr-list-args";
 import { createKvStore } from "./store/kv-store";
 import { activityKey, appendActivity, isActivityKind, parseActivities } from "./review-activity/review-activity";
 import { latestCommentPath } from "./notifications/latest-comment";
@@ -29,8 +29,9 @@ const app = new Hono().basePath("/api");
 app.get("/health", (c) => c.json({ status: "ok" }));
 
 app.get("/prs", async (c) => {
+  const repo = c.req.query("repo");
   const args = prListArgs({
-    repo: c.req.query("repo"),
+    repo,
     reviewer: c.req.query("reviewer"),
     state: c.req.query("state"),
   });
@@ -38,7 +39,7 @@ app.get("/prs", async (c) => {
   try {
     const { stdout } = await execFileAsync("gh", args);
     const prs = JSON.parse(stdout);
-    return c.json(prs);
+    return c.json(repo ? withRepo(prs, repo) : prs);
   } catch (e) {
     const message = e instanceof Error ? e.message : "Unknown error";
     return c.json({ error: message }, 500);
