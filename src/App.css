@@ -2665,6 +2665,27 @@ tr:hover .memo-view-empty {
   pointer-events: none;
 }
 /* 今のファイルまでの階層と、各階層の隣の差分を字下げで並べる */
+/* PC 幅で見出しを押したときに、見出しのすぐ下に出す二択 */
+.diff-header-menu {
+  display: flex;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.diff-header-menu-btn {
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.diff-header-menu-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .diff-tree-toast {
   max-height: calc(100vh - 64px);
   overflow-y: auto;

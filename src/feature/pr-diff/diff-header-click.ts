@@ -1,11 +1,12 @@
 // App.css のモバイル用 @media (max-width: 768px) と同じ境目
 const MOBILE_MAX_WIDTH = 768;
 
-export type HeaderClickAction = "toast" | "reveal";
+export type HeaderClickAction = "toast" | "menu";
 
-// スマホ幅では上のファイル一覧へ飛ぶと見失うので、フルパスをトーストで見せるだけにする
+// スマホ幅では上のファイル一覧へ飛ぶと見失うので、階層のトーストを出すだけにする。
+// PC 幅では、ファイル一覧（チャット）へ移動するか、階層のトーストを見るかを選ばせる
 export function headerClickAction(viewportWidth: number): HeaderClickAction {
-  return viewportWidth <= MOBILE_MAX_WIDTH ? "toast" : "reveal";
+  return viewportWidth <= MOBILE_MAX_WIDTH ? "toast" : "menu";
 }
 
 export type PathToast = { path: string; id: number };

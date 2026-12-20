@@ -7,9 +7,9 @@ describe("headerClickAction", () => {
     expect(headerClickAction(768)).toBe("toast");
   });
 
-  it("768px より広いときは、従来どおりファイル一覧へ移動する", () => {
-    expect(headerClickAction(769)).toBe("reveal");
-    expect(headerClickAction(1280)).toBe("reveal");
+  it("768px より広いときは、チャットへ移動か階層を見るかを選ぶメニューを出す", () => {
+    expect(headerClickAction(769)).toBe("menu");
+    expect(headerClickAction(1280)).toBe("menu");
   });
 });
 

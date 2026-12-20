@@ -116,6 +116,8 @@ export function DiffPanel({
   );
   const [mdModes, setMdModes] = useState<Map<string, MdMode>>(new Map());
   const [pathToast, setPathToast] = useState<PathToast | null>(null);
+  // PC 幅で見出しを押したときに、二択のメニューを出しているファイル
+  const [headerMenu, setHeaderMenu] = useState<string | null>(null);
   // hunk の行から開いた、宣言のドキュメント。同じ hunk をもう一度押すと閉じる
   const [docPeek, setDocPeek] = useState<{ key: string; items: GoDocItem[] } | null>(null);
   // ファイルごとの、hunk の間を広げたあとの行の並び
@@ -148,7 +150,7 @@ export function DiffPanel({
   }, [repo, prNumber]);
 
   // 中身が増えて時間では読み切れないので、diff をスクロールしたら消す
-  const toastOpen = pathToast !== null || docPeek !== null;
+  const toastOpen = pathToast !== null || docPeek !== null || headerMenu !== null;
   useEffect(() => {
     if (!toastOpen) {
       return;
@@ -160,10 +162,26 @@ export function DiffPanel({
       }
       setPathToast(null);
       setDocPeek(null);
+      setHeaderMenu(null);
     };
     window.addEventListener("scroll", close, { capture: true, passive: true });
     return () => window.removeEventListener("scroll", close, { capture: true });
   }, [toastOpen]);
+
+  // メニューの外を押したら消す。見出しを押したときは見出しの側で切り替える
+  useEffect(() => {
+    if (headerMenu === null) {
+      return;
+    }
+    const close = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest(".diff-header-menu, .diff-file-header")) {
+        return;
+      }
+      setHeaderMenu(null);
+    };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, [headerMenu]);
 
   // ドキュメントは hunk の行に操作を出すかどうかを決めるのに要るので、Diff タブを開いたときに取得する。
   // Insight の godoc サブタブと同じ置き場所を使い、取得済みなら使い回す
@@ -198,7 +216,7 @@ export function DiffPanel({
       setPathToast((prev) => togglePathToast(prev, path));
       return;
     }
-    onFileHeaderClick?.(path);
+    setHeaderMenu((prev) => (prev === path ? null : path));
   };
 
   const handleAppend = useCallback(
@@ -609,6 +627,31 @@ export function DiffPanel({
                     </span>
                   )}
                 </div>
+                {headerMenu === file.path && (
+                  <div className="diff-header-menu">
+                    <button
+                      type="button"
+                      className="diff-header-menu-btn"
+                      onClick={() => {
+                        setHeaderMenu(null);
+                        onFileHeaderClick?.(file.path);
+                      }}
+                    >
+                      チャットへ移動
+                    </button>
+                    <button
+                      type="button"
+                      className="diff-header-menu-btn"
+                      onClick={() => {
+                        setHeaderMenu(null);
+                        setDocPeek(null);
+                        setPathToast((prev) => togglePathToast(prev, file.path));
+                      }}
+                    >
+                      階層を見る
+                    </button>
+                  </div>
+                )}
                 {!collapsed && mdModeOf(file.path) === "preview" && (
                   <MarkdownPreview
                     repo={repo}
