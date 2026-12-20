@@ -816,17 +816,6 @@ function DiffLineRow({
 }) {
   return (
     <div data-line-idx={idx} className={`diff-line diff-line-${line.type}${selected ? " diff-line-selected" : ""}`}>
-      {foldToggle && (
-        <button
-          type="button"
-          className="diff-indent-fold-toggle"
-          aria-label={foldToggle.folded ? "ブロックを開く" : "ブロックをたたむ"}
-          aria-expanded={!foldToggle.folded}
-          onClick={foldToggle.onToggle}
-        >
-          {foldToggle.folded ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
-        </button>
-      )}
       {[line.oldLine, line.newLine].map((num, side) => (
         <span
           key={side}
@@ -842,8 +831,27 @@ function DiffLineRow({
           {num ?? ""}
         </span>
       ))}
+      {/* 行番号は押すと質問する行を選ぶので、たたみこみの印は「+/-」の欄に置く */}
       <span className="diff-line-marker">
-        {line.type === "add" ? "+" : line.type === "del" ? "-" : line.type === "hunk" ? "" : " "}
+        {foldToggle ? (
+          <button
+            type="button"
+            className="diff-indent-fold-toggle"
+            aria-label={foldToggle.folded ? "ブロックを開く" : "ブロックをたたむ"}
+            aria-expanded={!foldToggle.folded}
+            onClick={foldToggle.onToggle}
+          >
+            {foldToggle.folded ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+          </button>
+        ) : line.type === "add" ? (
+          "+"
+        ) : line.type === "del" ? (
+          "-"
+        ) : line.type === "hunk" ? (
+          ""
+        ) : (
+          " "
+        )}
       </span>
       {line.type === "hunk" ? (
         <span className="diff-line-content diff-hunk-content">

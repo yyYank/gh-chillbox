@@ -2833,22 +2833,26 @@ tr:hover .memo-view-empty {
   padding-left: 4px;
 }
 
-/* ブロックのたたみこみ。印は行番号の左の余白に重ね、他の行の見た目は変えない */
-.diff-line {
-  position: relative;
-}
+/* ブロックのたたみこみ。印は「+/-」の欄いっぱいに置く（行番号は質問する行の選択に使うので重ねない） */
 .diff-indent-fold-toggle {
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: 1.5em;
+  position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 0 2px;
+  justify-content: center;
+  width: 100%;
+  height: 1.5em;
+  padding: 0;
   border: none;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--accent);
   cursor: pointer;
+  touch-action: manipulation;
+}
+/* スマホでも押せるよう、押せる範囲を上下に広げる。左右は行番号に掛からないよう広げない */
+.diff-indent-fold-toggle::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
 }
 .diff-indent-fold-toggle:hover {
   color: var(--accent);
