@@ -2618,6 +2618,25 @@ tr:hover .memo-view-empty {
   z-index: 1100;
   pointer-events: none;
 }
+/* 今のファイルまでの階層と、各階層の隣の差分を字下げで並べる */
+.diff-tree-toast {
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  word-break: normal;
+}
+.diff-tree-row {
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+.diff-tree-ancestor,
+.diff-tree-current {
+  color: var(--text);
+}
+.diff-tree-current {
+  font-weight: 700;
+}
 .diff-font-size {
   display: inline-flex;
   align-items: center;

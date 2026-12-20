@@ -13,6 +13,7 @@ import { stepFontSize, parseFontSize } from "./diff-font-size";
 import { isMarkdown } from "./diff-markdown";
 import { headerClickAction } from "./diff-header-click";
 import { dirColorIndex, pathStructure } from "./diff-path-structure";
+import { treeContextRows, type TreeContextRow } from "./diff-tree-context";
 import { MarkdownPreview } from "./MarkdownPreview";
 import { MarpPreview } from "./MarpPreview";
 import { clickLine, isLineSelected, selectionRange, type LineSelection } from "./diff-line-selection";
@@ -20,6 +21,8 @@ import { appStorage } from "../../app-storage";
 
 const FONT_SIZE_STORAGE_KEY = "gh-chillbox:diff-font-size";
 const PATH_TOAST_MS = 2500;
+// トーストのツリーで、1つの階層に出す隣の差分の件数
+const TREE_TOAST_LIMIT = 5;
 // App.css の --dir-color-0〜5 と同じ数
 const DIR_PALETTE_SIZE = 6;
 
@@ -541,8 +544,16 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
       </div>
       {pathToast &&
         createPortal(
-          <div key={pathToast.id} className="diff-path-toast" role="status">
-            {pathToast.path}
+          <div key={pathToast.id} className="diff-path-toast diff-tree-toast" role="status">
+            {treeContextRows(
+              allFiles.map((f) => f.path),
+              pathToast.path,
+              TREE_TOAST_LIMIT,
+            ).map((row, i) => (
+              <div key={i} className={`diff-tree-row diff-tree-${row.kind}`} style={{ paddingLeft: `${row.depth}em` }}>
+                {treeRowLabel(row)}
+              </div>
+            ))}
           </div>,
           document.body,
         )}
@@ -566,4 +577,17 @@ function DiffFilePath({ path, prevPath }: { path: string; prevPath: string | nul
       </span>
     </span>
   );
+}
+
+function treeRowLabel(row: TreeContextRow): string {
+  switch (row.kind) {
+    case "ancestor":
+      return `${row.name}/`;
+    case "sibling-dir":
+      return `${row.name}/  ${row.fileCount}`;
+    case "more":
+      return `他 ${row.count} 件`;
+    default:
+      return row.name;
+  }
 }
