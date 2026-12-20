@@ -12,7 +12,7 @@ import { languageFromPath, highlightLine } from "./diff-highlight";
 import { stepFontSize, parseFontSize } from "./diff-font-size";
 import { isMarkdown } from "./diff-markdown";
 import { headerClickAction } from "./diff-header-click";
-import { pathStructure } from "./diff-path-structure";
+import { dirColorIndex, pathStructure } from "./diff-path-structure";
 import { MarkdownPreview } from "./MarkdownPreview";
 import { MarpPreview } from "./MarpPreview";
 import { clickLine, isLineSelected, selectionRange, type LineSelection } from "./diff-line-selection";
@@ -20,6 +20,8 @@ import { appStorage } from "../../app-storage";
 
 const FONT_SIZE_STORAGE_KEY = "gh-chillbox:diff-font-size";
 const PATH_TOAST_MS = 2500;
+// App.css の --dir-color-0〜5 と同じ数
+const DIR_PALETTE_SIZE = 6;
 
 type Props = {
   repo: string;
@@ -401,11 +403,13 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
         ) : (
           filteredFiles.map((file, i) => {
             const collapsed = collapsedFiles.has(file.path);
+            const { dirPath } = pathStructure(file.path, null);
             return (
               <div key={i} className="diff-file">
                 <div
                   className="diff-file-header"
                   data-file-header={file.path}
+                  data-dir-color={dirPath === null ? undefined : dirColorIndex(dirPath, DIR_PALETTE_SIZE)}
                   onClick={() => handleFileHeaderClick(file.path)}
                 >
                   <button
