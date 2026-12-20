@@ -556,40 +556,14 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
                   <div className="diff-file-body" data-path={file.path} style={{ fontSize }}>
                     {fileLines.map((line, j) => (
                       <Fragment key={j}>
-                        <div
-                          data-line-idx={j}
-                          className={`diff-line diff-line-${line.type}${isLineSelected(lineSelection, file.path, j) ? " diff-line-selected" : ""}`}
-                        >
-                          {[line.oldLine, line.newLine].map((num, side) => (
-                            <span
-                              key={side}
-                              className={`diff-line-num${line.type === "hunk" ? "" : " diff-line-num-selectable"}`}
-                              // Shift+クリックでコードの文字まで選択されないようにする
-                              onMouseDown={(e) => e.shiftKey && e.preventDefault()}
-                              onClick={(e) => {
-                                if (line.type !== "hunk") {
-                                  setLineSelection((prev) => clickLine(prev, file.path, j, e.shiftKey));
-                                }
-                              }}
-                            >
-                              {num ?? ""}
-                            </span>
-                          ))}
-                          <span className="diff-line-marker">
-                            {line.type === "add" ? "+" : line.type === "del" ? "-" : line.type === "hunk" ? "" : " "}
-                          </span>
-                          {line.type === "hunk" ? (
-                            <span className="diff-line-content">
-                              {expandControls(gaps.find((g) => g.hunkIdx === j))}
-                              {line.content}
-                            </span>
-                          ) : (
-                            <span
-                              className="diff-line-content"
-                              dangerouslySetInnerHTML={{ __html: highlightedLines.get(file.path)?.[j] ?? "" }}
-                            />
-                          )}
-                        </div>
+                        <DiffLineRow
+                          line={line}
+                          idx={j}
+                          selected={isLineSelected(lineSelection, file.path, j)}
+                          highlightedHtml={highlightedLines.get(file.path)?.[j] ?? ""}
+                          hunkControls={expandControls(gaps.find((g) => g.hunkIdx === j))}
+                          onNumClick={(shiftKey) => setLineSelection((prev) => clickLine(prev, file.path, j, shiftKey))}
+                        />
                         {selectedAnchor &&
                           lineSelection?.path === file.path &&
                           selectionRange(lineSelection)[1] === j && (
@@ -673,6 +647,54 @@ function DiffFilePath({ path, prevPath }: { path: string; prevPath: string | nul
         <span className="diff-path-file">{fileName}</span>
       </span>
     </span>
+  );
+}
+
+// diff の1行。hunk の行には広げる操作を載せる
+function DiffLineRow({
+  line,
+  idx,
+  selected,
+  highlightedHtml,
+  hunkControls,
+  onNumClick,
+}: {
+  line: DiffLine;
+  idx: number;
+  selected: boolean;
+  highlightedHtml: string;
+  hunkControls: React.ReactNode;
+  onNumClick: (shiftKey: boolean) => void;
+}) {
+  return (
+    <div data-line-idx={idx} className={`diff-line diff-line-${line.type}${selected ? " diff-line-selected" : ""}`}>
+      {[line.oldLine, line.newLine].map((num, side) => (
+        <span
+          key={side}
+          className={`diff-line-num${line.type === "hunk" ? "" : " diff-line-num-selectable"}`}
+          // Shift+クリックでコードの文字まで選択されないようにする
+          onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+          onClick={(e) => {
+            if (line.type !== "hunk") {
+              onNumClick(e.shiftKey);
+            }
+          }}
+        >
+          {num ?? ""}
+        </span>
+      ))}
+      <span className="diff-line-marker">
+        {line.type === "add" ? "+" : line.type === "del" ? "-" : line.type === "hunk" ? "" : " "}
+      </span>
+      {line.type === "hunk" ? (
+        <span className="diff-line-content">
+          {hunkControls}
+          {line.content}
+        </span>
+      ) : (
+        <span className="diff-line-content" dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
+      )}
+    </div>
   );
 }
 
