@@ -10,6 +10,7 @@ import {
   ChevronsUpDown,
   MessageSquarePlus,
   Type,
+  BookOpen,
 } from "lucide-react";
 import { filterDiffFiles, type DiffFileEntry } from "./diff-filters";
 import { parseDiff, type DiffFile, type DiffLine } from "./diff-parse";
@@ -22,7 +23,7 @@ type HunkPosition = { index: number; total: number };
 import { buildThreadAnchor, lineLabel, type ThreadAnchor, type ThreadMessage } from "./diff-threads";
 import { loadThreads, appendThreadMessage, removeThread, type ThreadMap } from "./diff-thread-storage";
 import { DiffThreadView } from "./DiffThreadView";
-import { initSession, useSession } from "../session-store/session-store";
+import { initSession, loadSessionOnce, useSession, type LoadState } from "../session-store/session-store";
 import { countViewed, resolveCollapsed, type FoldRecords } from "./diff-viewed";
 import type { PrViewed } from "./usePrViewed";
 import { languageFromPath, highlightLine } from "./diff-highlight";
@@ -32,6 +33,9 @@ import { headerClickAction, togglePathToast, type PathToast } from "./diff-heade
 import { dirColorIndex, pathStructure } from "./diff-path-structure";
 import { treeContextRows, type TreeContextRow } from "./diff-tree-context";
 import { MarkdownPreview } from "./MarkdownPreview";
+import { docItemsByHunk, isDocPeekTarget } from "./diff-doc-peek";
+import type { GoDocItem, GoPackage } from "../insights/godoc-preview/godoc-preview";
+import { ItemView } from "../insights/godoc-preview/GoDocPreview";
 import { MarpPreview } from "./MarpPreview";
 import { clickLine, isLineSelected, selectionRange, type LineSelection } from "./diff-line-selection";
 import { appStorage } from "../../app-storage";
@@ -47,6 +51,8 @@ const EXPAND_STEP = 20;
 const FOLD_MIN_LINES = 3;
 const FOLD_TAB_WIDTH = 4;
 const EMPTY_FOLDS: ReadonlySet<number> = new Set();
+const EMPTY_GODOC: LoadState<GoPackage[]> = { loading: false, error: null, data: null };
+const EMPTY_DOC_BY_HUNK: ReadonlyMap<number, GoDocItem[]> = new Map();
 
 // 広げるために取得したファイル全文。PR 詳細を開いている間だけ持つ
 type FileContentState = { loading: boolean; error: string | null; content: string | null };
@@ -110,6 +116,8 @@ export function DiffPanel({
   );
   const [mdModes, setMdModes] = useState<Map<string, MdMode>>(new Map());
   const [pathToast, setPathToast] = useState<PathToast | null>(null);
+  // hunk の行から開いた、宣言のドキュメント。同じ hunk をもう一度押すと閉じる
+  const [docPeek, setDocPeek] = useState<{ key: string; items: GoDocItem[] } | null>(null);
   // ファイルごとの、hunk の間を広げたあとの行の並び
   const [expandedLines, setExpandedLines] = useState<Map<string, DiffLine[]>>(new Map());
   const [fileContents, setFileContents] = useState<Map<string, FileContentState>>(new Map());
@@ -140,7 +148,7 @@ export function DiffPanel({
   }, [repo, prNumber]);
 
   // 中身が増えて時間では読み切れないので、diff をスクロールしたら消す
-  const toastOpen = pathToast !== null;
+  const toastOpen = pathToast !== null || docPeek !== null;
   useEffect(() => {
     if (!toastOpen) {
       return;
@@ -151,13 +159,42 @@ export function DiffPanel({
         return;
       }
       setPathToast(null);
+      setDocPeek(null);
     };
     window.addEventListener("scroll", close, { capture: true, passive: true });
     return () => window.removeEventListener("scroll", close, { capture: true });
   }, [toastOpen]);
 
+  // ドキュメントは hunk の行に操作を出すかどうかを決めるのに要るので、Diff タブを開いたときに取得する。
+  // Insight の godoc サブタブと同じ置き場所を使い、取得済みなら使い回す
+  const godocKey = `insight:godoc:${repo}:${prNumber}:changed`;
+  const [godoc] = useSession<LoadState<GoPackage[]>>(godocKey, EMPTY_GODOC);
+  const hasGoTarget = useMemo(() => diff !== null && parseDiff(diff).some((f) => isDocPeekTarget(f.path)), [diff]);
+  useEffect(() => {
+    if (!hasGoTarget) {
+      return;
+    }
+    const params = new URLSearchParams({ repo, number: String(prNumber), scope: "changed" });
+    loadSessionOnce<GoPackage[]>(godocKey, () =>
+      fetch(`/api/godoc?${params}`)
+        .then((res) => {
+          if (!res.ok) {
+            throw new Error(`API error: ${res.status}`);
+          }
+          return res.json();
+        })
+        .then((d) => {
+          if (d.error) {
+            throw new Error(d.error);
+          }
+          return d.packages ?? [];
+        }),
+    );
+  }, [hasGoTarget, godocKey, repo, prNumber]);
+
   const handleFileHeaderClick = (path: string) => {
     if (headerClickAction(window.innerWidth) === "toast") {
+      setDocPeek(null);
       setPathToast((prev) => togglePathToast(prev, path));
       return;
     }
@@ -498,6 +535,11 @@ export function DiffPanel({
             const contentState = fileContents.get(file.path);
             const gaps = gapsOf(fileLines, contentState?.content != null ? lineCount(contentState.content) : null);
             const tailGap = gaps.find((g) => g.hunkIdx === null);
+            // 取得できるまでと、取得に失敗したときは操作を出さない
+            const docByHunk =
+              godoc.data && isDocPeekTarget(file.path)
+                ? docItemsByHunk(file.path, fileLines, godoc.data)
+                : EMPTY_DOC_BY_HUNK;
             const regions = foldRegionsByPath.get(file.path) ?? [];
             const regionByHead = new Map(regions.map((r) => [r.headIdx, r]));
             const folded = indentFolds.get(file.path) ?? EMPTY_FOLDS;
@@ -606,7 +648,22 @@ export function DiffPanel({
                             idx={j}
                             selected={isLineSelected(lineSelection, file.path, j)}
                             highlightedHtml={highlightedLines.get(file.path)?.[j] ?? ""}
-                            hunkControls={expandControls(gaps.find((g) => g.hunkIdx === j))}
+                            hunkControls={
+                              <>
+                                {expandControls(gaps.find((g) => g.hunkIdx === j))}
+                                {docByHunk.has(j) && (
+                                  <DocPeekButton
+                                    onClick={() => {
+                                      const key = `${file.path}:${j}`;
+                                      setPathToast(null);
+                                      setDocPeek((prev) =>
+                                        prev?.key === key ? null : { key, items: docByHunk.get(j) ?? [] },
+                                      );
+                                    }}
+                                  />
+                                )}
+                              </>
+                            }
                             hunkPosition={positionByHunk.get(line)}
                             onNumClick={(shiftKey) =>
                               setLineSelection((prev) => clickLine(prev, file.path, j, shiftKey))
@@ -684,7 +741,36 @@ export function DiffPanel({
           </div>,
           document.body,
         )}
+      {docPeek &&
+        createPortal(
+          <div
+            key={docPeek.key}
+            className="diff-path-toast diff-tree-toast diff-doc-toast"
+            role="status"
+            onClick={() => setDocPeek(null)}
+          >
+            {docPeek.items.map((item) => (
+              <ItemView key={`${item.kind}:${item.name}`} item={item} />
+            ))}
+          </div>,
+          document.body,
+        )}
     </div>
+  );
+}
+
+// hunk の行に出す、その hunk を含む宣言のドキュメントを開く操作
+function DocPeekButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="diff-expand-btn diff-doc-peek-btn"
+      title="この変更を含む宣言のドキュメントを開く"
+      aria-label="この変更を含む宣言のドキュメントを開く"
+      onClick={onClick}
+    >
+      <BookOpen size={14} />
+    </button>
   );
 }
 

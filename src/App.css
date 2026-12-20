@@ -2684,6 +2684,18 @@ tr:hover .memo-view-empty {
 .diff-tree-current {
   font-weight: 700;
 }
+/* hunk の行から開く宣言のドキュメント。文章なので幅を決め、等幅にしない */
+.diff-doc-toast {
+  width: min(640px, calc(100vw - 32px));
+  font-family: inherit;
+  word-break: normal;
+}
+.diff-doc-toast .godoc-decl {
+  overflow-x: auto;
+}
+.diff-doc-peek-btn {
+  margin-left: 2px;
+}
 .diff-font-size {
   display: inline-flex;
   align-items: center;
