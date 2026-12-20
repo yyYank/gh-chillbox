@@ -2777,6 +2777,39 @@ tr:hover .memo-view-empty {
   padding-left: 4px;
 }
 
+/* hunk の間を広げる操作 */
+.diff-expand {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 8px;
+  font-style: normal;
+  vertical-align: middle;
+}
+.diff-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.diff-expand-btn:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--accent);
+}
+.diff-expand-btn:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+.diff-expand-error {
+  margin-left: 6px;
+  color: var(--danger);
+}
+
 /* Diff のシンタックスハイライト（highlight.js のトークン） */
 .diff-line-content .hljs-keyword,
 .diff-line-content .hljs-meta,

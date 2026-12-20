@@ -1,8 +1,20 @@
 import { Fragment, useState, useEffect, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Search, FolderOpen, FileText, ChevronDown, ChevronRight, MessageSquarePlus, Type } from "lucide-react";
+import {
+  Search,
+  FolderOpen,
+  FileText,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  ChevronsUpDown,
+  MessageSquarePlus,
+  Type,
+} from "lucide-react";
 import { filterDiffFiles, type DiffFileEntry } from "./diff-filters";
-import { parseDiff } from "./diff-parse";
+import { parseDiff, type DiffFile, type DiffLine } from "./diff-parse";
+import { expandGap, gapsOf, lineCount, type ExpandDirection, type Gap } from "./diff-expand";
+import { fetchPrFileContent } from "./pr-file-content";
 import { buildThreadAnchor, lineLabel, type ThreadAnchor, type ThreadMessage } from "./diff-threads";
 import { loadThreads, appendThreadMessage, removeThread, type ThreadMap } from "./diff-thread-storage";
 import { DiffThreadView } from "./DiffThreadView";
@@ -24,6 +36,11 @@ const FONT_SIZE_STORAGE_KEY = "gh-chillbox:diff-font-size";
 const TREE_TOAST_LIMIT = 5;
 // App.css の --dir-color-0〜5 と同じ数
 const DIR_PALETTE_SIZE = 6;
+// hunk の間を一度に広げる行数
+const EXPAND_STEP = 20;
+
+// 広げるために取得したファイル全文。PR 詳細を開いている間だけ持つ
+type FileContentState = { loading: boolean; error: string | null; content: string | null };
 
 type Props = {
   repo: string;
@@ -75,6 +92,9 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
   );
   const [mdModes, setMdModes] = useState<Map<string, MdMode>>(new Map());
   const [pathToast, setPathToast] = useState<PathToast | null>(null);
+  // ファイルごとの、hunk の間を広げたあとの行の並び
+  const [expandedLines, setExpandedLines] = useState<Map<string, DiffLine[]>>(new Map());
+  const [fileContents, setFileContents] = useState<Map<string, FileContentState>>(new Map());
   const [fontSize, setFontSize] = useState(() => {
     try {
       return parseFontSize(appStorage.getItem(FONT_SIZE_STORAGE_KEY));
@@ -94,6 +114,8 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
   useEffect(() => {
     setPending(null);
     setLineSelection(null);
+    setExpandedLines(new Map());
+    setFileContents(new Map());
   }, [repo, prNumber]);
 
   // 中身が増えて時間では読み切れないので、diff をスクロールしたら消す
@@ -235,17 +257,55 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
 
   const filteredFiles = useMemo(() => allFiles.filter((f) => filteredPaths.has(f.path)), [allFiles, filteredPaths]);
 
+  // 広げたファイルは、広げたあとの行の並びを使う
+  const linesOf = useCallback((file: DiffFile) => expandedLines.get(file.path) ?? file.lines, [expandedLines]);
+
   const highlightedLines = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const f of allFiles) {
       const language = languageFromPath(f.path);
       map.set(
         f.path,
-        f.lines.map((l) => (l.type === "hunk" ? "" : highlightLine(l.content || " ", language))),
+        linesOf(f).map((l) => (l.type === "hunk" ? "" : highlightLine(l.content || " ", language))),
       );
     }
     return map;
-  }, [allFiles]);
+  }, [allFiles, linesOf]);
+
+  const applyExpand = (file: DiffFile, gap: Gap, content: string, direction: ExpandDirection) => {
+    setExpandedLines((prev) =>
+      new Map(prev).set(file.path, expandGap(prev.get(file.path) ?? file.lines, gap, content, direction, EXPAND_STEP)),
+    );
+    // 行の選択は行の位置で持っているので、行が増えたら解除する
+    setLineSelection(null);
+  };
+
+  const handleExpand = (file: DiffFile, gap: Gap, direction: ExpandDirection) => {
+    const state = fileContents.get(file.path);
+    if (state?.content != null) {
+      applyExpand(file, gap, state.content, direction);
+      return;
+    }
+    if (state?.loading) {
+      return;
+    }
+    // 全文は、そのファイルで最初に広げたときに取得する
+    setFileContents((prev) => new Map(prev).set(file.path, { loading: true, error: null, content: null }));
+    fetchPrFileContent(repo, prNumber, file.path)
+      .then((content) => {
+        setFileContents((prev) => new Map(prev).set(file.path, { loading: false, error: null, content }));
+        applyExpand(file, gap, content, direction);
+      })
+      .catch((e) =>
+        setFileContents((prev) =>
+          new Map(prev).set(file.path, {
+            loading: false,
+            error: e instanceof Error ? e.message : "取得に失敗しました",
+            content: null,
+          }),
+        ),
+      );
+  };
 
   const viewedCount = useMemo(
     () =>
@@ -262,8 +322,8 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
     }
     const file = allFiles.find((f) => f.path === lineSelection.path);
     const [lo, hi] = selectionRange(lineSelection);
-    return file ? buildThreadAnchor(file, lo, hi) : null;
-  }, [lineSelection, allFiles]);
+    return file ? buildThreadAnchor({ ...file, lines: linesOf(file) }, lo, hi) : null;
+  }, [lineSelection, allFiles, linesOf]);
 
   const handleStartThread = () => {
     if (!selectedAnchor) {
@@ -414,6 +474,19 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
           filteredFiles.map((file, i) => {
             const collapsed = collapsedFiles.has(file.path);
             const { dirPath } = pathStructure(file.path, null);
+            const fileLines = linesOf(file);
+            const contentState = fileContents.get(file.path);
+            const gaps = gapsOf(fileLines, contentState?.content != null ? lineCount(contentState.content) : null);
+            const tailGap = gaps.find((g) => g.hunkIdx === null);
+            const expandControls = (gap: Gap | undefined) =>
+              gap && (
+                <ExpandControls
+                  gap={gap}
+                  loading={contentState?.loading ?? false}
+                  error={contentState?.error ?? null}
+                  onExpand={(direction) => handleExpand(file, gap, direction)}
+                />
+              );
             return (
               <div key={i} className="diff-file">
                 <div
@@ -481,7 +554,7 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
                 )}
                 {!collapsed && mdModeOf(file.path) === "raw" && (
                   <div className="diff-file-body" data-path={file.path} style={{ fontSize }}>
-                    {file.lines.map((line, j) => (
+                    {fileLines.map((line, j) => (
                       <Fragment key={j}>
                         <div
                           data-line-idx={j}
@@ -506,7 +579,10 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
                             {line.type === "add" ? "+" : line.type === "del" ? "-" : line.type === "hunk" ? "" : " "}
                           </span>
                           {line.type === "hunk" ? (
-                            <span className="diff-line-content">{line.content}</span>
+                            <span className="diff-line-content">
+                              {expandControls(gaps.find((g) => g.hunkIdx === j))}
+                              {line.content}
+                            </span>
                           ) : (
                             <span
                               className="diff-line-content"
@@ -542,6 +618,15 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
                         ))}
                       </Fragment>
                     ))}
+                    {/* 末尾の間の操作は、最後の hunk の下に専用の行を出して載せる */}
+                    {tailGap && (
+                      <div className="diff-line diff-line-hunk diff-line-expand-tail">
+                        <span className="diff-line-num" />
+                        <span className="diff-line-num" />
+                        <span className="diff-line-marker" />
+                        <span className="diff-line-content">{expandControls(tailGap)}</span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -587,6 +672,52 @@ function DiffFilePath({ path, prevPath }: { path: string; prevPath: string | nul
         ))}
         <span className="diff-path-file">{fileName}</span>
       </span>
+    </span>
+  );
+}
+
+// hunk の間を広げる操作。末尾の間は下に hunk が無いので「上へ」を出さない
+function ExpandControls({
+  gap,
+  loading,
+  error,
+  onExpand,
+}: {
+  gap: Gap;
+  loading: boolean;
+  error: string | null;
+  onExpand: (direction: ExpandDirection) => void;
+}) {
+  const isTail = gap.hunkIdx === null;
+  const size = gap.newEnd === null ? null : gap.newEnd - gap.newStart + 1;
+  const directions: ExpandDirection[] =
+    size === null ? ["down"] : size <= EXPAND_STEP ? ["all"] : isTail ? ["down", "all"] : ["up", "down", "all"];
+  const labels: Record<ExpandDirection, string> = {
+    up: `上へ ${EXPAND_STEP} 行広げる`,
+    down: `下へ ${EXPAND_STEP} 行広げる`,
+    all: size === null ? "すべて広げる" : `すべて広げる（${size} 行）`,
+  };
+  const icons: Record<ExpandDirection, React.ReactNode> = {
+    up: <ChevronUp size={14} />,
+    down: <ChevronDown size={14} />,
+    all: <ChevronsUpDown size={14} />,
+  };
+  return (
+    <span className="diff-expand">
+      {directions.map((direction) => (
+        <button
+          key={direction}
+          type="button"
+          className="diff-expand-btn"
+          disabled={loading}
+          title={labels[direction]}
+          aria-label={labels[direction]}
+          onClick={() => onExpand(direction)}
+        >
+          {icons[direction]}
+        </button>
+      ))}
+      {error && <span className="diff-expand-error">取得に失敗しました。もう一度押してください</span>}
     </span>
   );
 }
