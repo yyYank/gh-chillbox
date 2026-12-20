@@ -691,9 +691,10 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
               allFiles.map((f) => f.path),
               pathToast.path,
               TREE_TOAST_LIMIT,
+              viewedStates,
             ).map((row, i) => (
               <div key={i} className={`diff-tree-row diff-tree-${row.kind}`} style={{ paddingLeft: `${row.depth}em` }}>
-                {treeRowLabel(row)}
+                {treeRowLabel(row, pullRequestId !== null)}
               </div>
             ))}
           </div>,
@@ -878,15 +879,17 @@ function ExpandControls({
   );
 }
 
-function treeRowLabel(row: TreeContextRow): string {
+// viewed の状態が取れていないときは、数と印を出さず今までどおりにする
+function treeRowLabel(row: TreeContextRow, showViewed: boolean): string {
+  const progress = (viewed: number, total: number) => `  ${viewed}/${total}${viewed === total ? " ✓" : ""}`;
   switch (row.kind) {
     case "ancestor":
-      return `${row.name}/`;
+      return `${row.name}/${showViewed ? progress(row.viewed, row.total) : ""}`;
     case "sibling-dir":
-      return `${row.name}/  ${row.fileCount}`;
+      return `${row.name}/${showViewed ? progress(row.viewed, row.total) : `  ${row.total}`}`;
     case "more":
       return `他 ${row.count} 件`;
     default:
-      return row.name;
+      return `${row.name}${showViewed && row.viewed ? "  ✓" : ""}`;
   }
 }
