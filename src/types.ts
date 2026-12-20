@@ -23,3 +23,20 @@ export type AppNotification = {
   url: string;
   prState?: "open" | "closed" | "merged";
 };
+
+// PR 番号はリポジトリ間で衝突するので、PR はリポジトリと番号の組で識別する
+export type PrRef = { repo: string; number: number };
+
+// 文字列の鍵は owner/repo#番号
+export function prKey(ref: PrRef): string {
+  return `${ref.repo}#${ref.number}`;
+}
+
+export function parsePrKey(key: string): PrRef | null {
+  const match = /^(.+)#(\d+)$/.exec(key);
+  if (!match) {
+    return null;
+  }
+  const number = Number(match[2]);
+  return number > 0 ? { repo: match[1], number } : null;
+}
