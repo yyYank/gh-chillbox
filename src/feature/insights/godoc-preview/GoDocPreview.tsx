@@ -61,7 +61,8 @@ function PackageView({ pkg }: { pkg: GoPackage }) {
   );
 }
 
-function ItemView({ item: i }: { item: GoDocItem }) {
+// 1つの宣言の種類・名前・変化・シグネチャ・ドキュメント。diff の Doc Peek でも使う
+export function ItemView({ item: i }: { item: GoDocItem }) {
   return (
     <div className={`godoc-item change-${i.change}`}>
       <div className="godoc-item-header">
