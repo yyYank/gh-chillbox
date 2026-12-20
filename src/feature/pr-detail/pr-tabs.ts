@@ -1,13 +1,9 @@
-export function addTab(tabs: number[], prNumber: number): number[] {
+export function addTab<T>(tabs: T[], prNumber: T): T[] {
   return tabs.includes(prNumber) ? tabs : [...tabs, prNumber];
 }
 
 // 表示中のタブを閉じたときは右隣、なければ左隣に移る
-export function closeTab(
-  tabs: number[],
-  prNumber: number,
-  active: number | null,
-): { tabs: number[]; active: number | null } {
+export function closeTab<T>(tabs: T[], prNumber: T, active: T | null): { tabs: T[]; active: T | null } {
   const index = tabs.indexOf(prNumber);
   const next = tabs.filter((n) => n !== prNumber);
   if (active !== prNumber) {
@@ -16,7 +12,7 @@ export function closeTab(
   return { tabs: next, active: next[index] ?? next[index - 1] ?? null };
 }
 
-export function moveTab(tabs: number[], from: number, to: number): number[] {
+export function moveTab<T>(tabs: T[], from: T, to: T): T[] {
   const fromIndex = tabs.indexOf(from);
   const toIndex = tabs.indexOf(to);
   if (fromIndex === -1 || toIndex === -1) {
@@ -49,11 +45,7 @@ export function parseTabs(raw: string | null): number[] {
   }
 }
 
-export function closeTabs(
-  tabs: number[],
-  prNumbers: number[],
-  active: number | null,
-): { tabs: number[]; active: number | null } {
+export function closeTabs<T>(tabs: T[], prNumbers: T[], active: T | null): { tabs: T[]; active: T | null } {
   return prNumbers.reduce((acc, n) => (acc.tabs.includes(n) ? closeTab(acc.tabs, n, acc.active) : acc), {
     tabs,
     active,
