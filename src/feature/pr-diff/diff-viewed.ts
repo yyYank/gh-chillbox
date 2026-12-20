@@ -7,6 +7,24 @@ export function countViewed(paths: string[], states: ViewedStates): { viewed: nu
   return { viewed, total: paths.length };
 }
 
+// ディレクトリのパスごとに、配下（下の階層を含む）の差分ファイルの viewed の数と総数を返す
+export function countViewedByDir(
+  paths: string[],
+  states: ViewedStates,
+): Map<string, { viewed: number; total: number }> {
+  const counts = new Map<string, { viewed: number; total: number }>();
+  for (const path of paths) {
+    const dirs = path.split("/").slice(0, -1);
+    const viewed = states[path] === "VIEWED" ? 1 : 0;
+    for (let i = 1; i <= dirs.length; i++) {
+      const dir = dirs.slice(0, i).join("/");
+      const c = counts.get(dir) ?? { viewed: 0, total: 0 };
+      counts.set(dir, { viewed: c.viewed + viewed, total: c.total + 1 });
+    }
+  }
+  return counts;
+}
+
 // 自分で開け閉めしたときの状態と、そのときに viewed だったか
 export type FoldRecords = Record<string, { collapsed: boolean; viewed: boolean }>;
 

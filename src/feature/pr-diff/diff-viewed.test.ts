@@ -1,5 +1,30 @@
 import { describe, it, expect } from "vitest";
-import { countViewed, resolveCollapsed } from "./diff-viewed";
+import { countViewed, countViewedByDir, resolveCollapsed } from "./diff-viewed";
+
+describe("countViewedByDir", () => {
+  const paths = ["a/b/x.ts", "a/b/y.ts", "a/z.ts", "c/w.ts", "README.md"];
+
+  it("ディレクトリの総数に、下の階層のファイルが含まれる", () => {
+    const counts = countViewedByDir(paths, {});
+    expect(counts.get("a")).toEqual({ viewed: 0, total: 3 });
+    expect(counts.get("a/b")).toEqual({ viewed: 0, total: 2 });
+    expect(counts.get("c")).toEqual({ viewed: 0, total: 1 });
+  });
+
+  it("VIEWED だけを数え、DISMISSED・UNVIEWED・状態が無いファイルは数えない", () => {
+    const states = { "a/b/x.ts": "VIEWED", "a/b/y.ts": "DISMISSED", "a/z.ts": "UNVIEWED" } as const;
+    const counts = countViewedByDir(paths, states);
+    expect(counts.get("a")).toEqual({ viewed: 1, total: 3 });
+    expect(counts.get("a/b")).toEqual({ viewed: 1, total: 2 });
+    expect(counts.get("c")).toEqual({ viewed: 0, total: 1 });
+  });
+
+  it("リポジトリ直下のファイルは、どのディレクトリにも数えられない", () => {
+    const counts = countViewedByDir(paths, { "README.md": "VIEWED" });
+    expect([...counts.keys()].sort()).toEqual(["a", "a/b", "c"]);
+    expect([...counts.values()].every((c) => c.viewed === 0)).toBe(true);
+  });
+});
 
 describe("countViewed", () => {
   it("VIEWED のファイルだけを viewed として数える", () => {
