@@ -23,3 +23,12 @@ export function pathStructure(path: string, prevPath: string | null): PathStruct
   });
   return { dirs, fileName, dirPath: parts.length > 0 ? parts.join("/") : null };
 }
+
+// ディレクトリのパスからパレットの番号を決める。同じパスなら常に同じ番号
+export function dirColorIndex(dirPath: string, paletteSize: number): number {
+  let hash = 0;
+  for (let i = 0; i < dirPath.length; i++) {
+    hash = (hash * 31 + dirPath.charCodeAt(i)) >>> 0;
+  }
+  return hash % paletteSize;
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pathStructure } from "./diff-path-structure";
+import { dirColorIndex, pathStructure } from "./diff-path-structure";
 
 describe("pathStructure", () => {
   it("直前のファイルがないとき、すべての階層が共通でない", () => {
@@ -41,5 +41,25 @@ describe("pathStructure", () => {
 
   it("リポジトリ直下のファイルは、階層が空で直上のディレクトリが null になる", () => {
     expect(pathStructure("README.md", "a/b.go")).toEqual({ dirs: [], fileName: "README.md", dirPath: null });
+  });
+});
+
+describe("dirColorIndex", () => {
+  it("同じディレクトリのパスには、常に同じ番号を返す", () => {
+    expect(dirColorIndex("internal/usecase/order", 6)).toBe(dirColorIndex("internal/usecase/order", 6));
+  });
+
+  it("番号はパレットの範囲(0 以上 paletteSize 未満)に収まる", () => {
+    for (const dir of ["a", "internal/usecase/order", "internal/gateway/payment", "src/feature/pr-diff", "x/y/z/w"]) {
+      const n = dirColorIndex(dir, 6);
+      expect(Number.isInteger(n)).toBe(true);
+      expect(n).toBeGreaterThanOrEqual(0);
+      expect(n).toBeLessThan(6);
+    }
+  });
+
+  it("違うディレクトリには、別の番号が割り当たりうる", () => {
+    const indexes = new Set(["a", "b", "c", "d", "e", "f", "g", "h"].map((d) => dirColorIndex(d, 6)));
+    expect(indexes.size).toBeGreaterThan(1);
   });
 });
