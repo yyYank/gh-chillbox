@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import type { AppNotification } from "../../types";
 import { appStorage } from "../../app-storage";
 import { DISABLED_TYPES_KEY, filterVisibleNotifications } from "./notification-settings";
+import { fetchAllRepos } from "../pull-requests/multi-repo";
 
 const NOTIFICATIONS_KEY = "gh-chillbox:notifications";
 const DISMISSED_KEY = "gh-chillbox:notifications-dismissed";
@@ -24,7 +25,8 @@ function saveJson(key: string, value: unknown) {
   }
 }
 
-export function useNotifications(repo: string) {
+export function useNotifications(repos: string[]) {
+  const reposKey = repos.join(",");
   const [notifications, setNotifications] = useState<AppNotification[]>(() =>
     loadJson<AppNotification[]>(NOTIFICATIONS_KEY, []),
   );
@@ -34,24 +36,28 @@ export function useNotifications(repo: string) {
   const [loading, setLoading] = useState(false);
 
   const fetchNotifications = useCallback(async () => {
-    if (!repo.trim()) {
+    const targets = reposKey ? reposKey.split(",") : [];
+    if (targets.length === 0) {
       return;
     }
     setLoading(true);
     try {
-      const params = new URLSearchParams({ repo: repo.trim() });
-      const res = await fetch(`/api/notifications?${params}`);
-      if (!res.ok) {
-        return;
-      }
-      const data = await res.json();
-      if (data.error) {
-        return;
-      }
+      // サーバーはリポジトリ1件ずつで絞り込むので、リポジトリごとに呼んでどのリポジトリの通知かを持たせる
+      const { items } = await fetchAllRepos(targets, async (repo) => {
+        const res = await fetch(`/api/notifications?${new URLSearchParams({ repo })}`);
+        if (!res.ok) {
+          throw new Error(`API error: ${res.status}`);
+        }
+        const data = await res.json();
+        if (data.error) {
+          throw new Error(data.error);
+        }
+        return (data as AppNotification[]).map((n) => ({ ...n, repo }));
+      });
 
       setNotifications((prev) => {
         const existing = new Map(prev.map((n) => [n.id, n]));
-        for (const n of data as AppNotification[]) {
+        for (const n of items) {
           existing.set(n.id, n);
         }
         const merged = [...existing.values()].sort(
@@ -65,7 +71,7 @@ export function useNotifications(repo: string) {
     } finally {
       setLoading(false);
     }
-  }, [repo]);
+  }, [reposKey]);
 
   const dismiss = useCallback((id: string) => {
     setDismissedIds((prev) => {

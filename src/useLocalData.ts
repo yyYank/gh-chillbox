@@ -1,8 +1,12 @@
 import { useState, useCallback, useEffect } from "react";
 import { appStorage } from "./app-storage";
+import { mergePrKeyLists } from "./feature/pull-requests/multi-repo";
 
 const ORDER_KEY = "gh-chillbox:pr-order";
 const HIDDEN_KEY = "gh-chillbox:pr-hidden";
+// 複数のリポジトリの PR を1つの一覧に混ぜるので、並び順と非表示は PR の鍵(owner/repo#番号)で保存する
+const ORDER_KEYS_KEY = "gh-chillbox:pr-order-keys";
+const HIDDEN_KEYS_KEY = "gh-chillbox:pr-hidden-keys";
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -45,24 +49,40 @@ export function saveRepoScopedNumbers(baseKey: string, repo: string, value: numb
   saveJson(`${baseKey}:${repo}`, value);
 }
 
-export function usePrOrder(repo: string) {
-  const [order, setOrder] = useState<number[]>(() => loadRepoScopedNumbers(ORDER_KEY, repo));
-
-  useEffect(() => {
-    setOrder(loadRepoScopedNumbers(ORDER_KEY, repo));
-  }, [repo]);
-
-  const reorder = useCallback(
-    (newOrder: number[]) => {
-      setOrder(newOrder);
-      saveRepoScopedNumbers(ORDER_KEY, repo, newOrder);
-    },
-    [repo],
+// 鍵のキーがまだ無いときは、リポジトリごとに番号で保存していたデータを読み替えて保存する
+export function loadPrKeys(keysKey: string, baseKey: string, repos: string[]): string[] {
+  const raw = appStorage.getItem(keysKey);
+  const keys = mergePrKeyLists(
+    raw,
+    repos.map((repo) => [repo, loadRepoScopedNumbers(baseKey, repo)]),
   );
+  if (raw === null && repos.length > 0) {
+    saveJson(keysKey, keys);
+  }
+  return keys;
+}
+
+function splitRepos(reposKey: string): string[] {
+  return reposKey ? reposKey.split(",") : [];
+}
+
+export function usePrOrder(repos: string[]) {
+  const reposKey = repos.join(",");
+  const [order, setOrder] = useState<string[]>(() => loadPrKeys(ORDER_KEYS_KEY, ORDER_KEY, repos));
+
+  // リポジトリの組が変わったときだけ読み直す
+  useEffect(() => {
+    setOrder(loadPrKeys(ORDER_KEYS_KEY, ORDER_KEY, splitRepos(reposKey)));
+  }, [reposKey]);
+
+  const reorder = useCallback((newOrder: string[]) => {
+    setOrder(newOrder);
+    saveJson(ORDER_KEYS_KEY, newOrder);
+  }, []);
 
   const getRank = useCallback(
-    (prNumber: number): number | null => {
-      const idx = order.indexOf(prNumber);
+    (key: string): number | null => {
+      const idx = order.indexOf(key);
       return idx === -1 ? null : idx + 1;
     },
     [order],
@@ -71,38 +91,34 @@ export function usePrOrder(repo: string) {
   return { order, reorder, getRank };
 }
 
-export function useHiddenPrs(repo: string) {
-  const [hidden, setHidden] = useState<Set<number>>(() => new Set(loadRepoScopedNumbers(HIDDEN_KEY, repo)));
+export function useHiddenPrs(repos: string[]) {
+  const reposKey = repos.join(",");
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set(loadPrKeys(HIDDEN_KEYS_KEY, HIDDEN_KEY, repos)));
 
+  // リポジトリの組が変わったときだけ読み直す
   useEffect(() => {
-    setHidden(new Set(loadRepoScopedNumbers(HIDDEN_KEY, repo)));
-  }, [repo]);
+    setHidden(new Set(loadPrKeys(HIDDEN_KEYS_KEY, HIDDEN_KEY, splitRepos(reposKey))));
+  }, [reposKey]);
 
-  const hide = useCallback(
-    (prNumber: number) => {
-      setHidden((prev) => {
-        const next = new Set(prev);
-        next.add(prNumber);
-        saveRepoScopedNumbers(HIDDEN_KEY, repo, [...next]);
-        return next;
-      });
-    },
-    [repo],
-  );
+  const hide = useCallback((key: string) => {
+    setHidden((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      saveJson(HIDDEN_KEYS_KEY, [...next]);
+      return next;
+    });
+  }, []);
 
-  const unhide = useCallback(
-    (prNumber: number) => {
-      setHidden((prev) => {
-        const next = new Set(prev);
-        next.delete(prNumber);
-        saveRepoScopedNumbers(HIDDEN_KEY, repo, [...next]);
-        return next;
-      });
-    },
-    [repo],
-  );
+  const unhide = useCallback((key: string) => {
+    setHidden((prev) => {
+      const next = new Set(prev);
+      next.delete(key);
+      saveJson(HIDDEN_KEYS_KEY, [...next]);
+      return next;
+    });
+  }, []);
 
-  const isHidden = useCallback((prNumber: number) => hidden.has(prNumber), [hidden]);
+  const isHidden = useCallback((key: string) => hidden.has(key), [hidden]);
 
   return { hide, unhide, isHidden, hiddenSet: hidden };
 }

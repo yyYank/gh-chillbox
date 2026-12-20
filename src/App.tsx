@@ -29,9 +29,12 @@ import { setMemo, parseMemos, memoStorageKey, type PrMemos } from "./feature/pul
 import { MemoCell } from "./feature/pull-requests/MemoCell";
 import { AuthorAvatar } from "./feature/pull-requests/AuthorAvatar";
 import { openPrDetailInNewTab, prDetailUrl, prRefFromSearch } from "./feature/pull-requests/open-pr-detail";
+import { fetchAllRepos, loadRepos } from "./feature/pull-requests/multi-repo";
 import { appStorage } from "./app-storage";
 
+// 1件だけ保存していた古いキー。複数のリポジトリを保持する REPOS_STORAGE_KEY へ読み替える
 const REPO_STORAGE_KEY = "gh-chillbox:repo";
+const REPOS_STORAGE_KEY = "gh-chillbox:repos";
 const REPO_HISTORY_KEY = "gh-chillbox:repo-history";
 const THEME_STORAGE_KEY = "gh-chillbox:theme";
 const HEADER_COLLAPSED_KEY = "gh-chillbox:header-collapsed";
@@ -49,11 +52,11 @@ function getInitialTheme(): Theme {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-function loadRepo(): string {
+function loadSelectedRepos(): string[] {
   try {
-    return appStorage.getItem(REPO_STORAGE_KEY) ?? "";
+    return loadRepos(appStorage.getItem(REPOS_STORAGE_KEY), appStorage.getItem(REPO_STORAGE_KEY));
   } catch {
-    return "";
+    return [];
   }
 }
 
@@ -111,14 +114,16 @@ export function App() {
   const [filter, setFilter] = useState<Filter>("reviewer-me");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [repo, setRepo] = useState(loadRepo);
+  // 表示対象のリポジトリ。リポジトリを1つ前提にした古い URL・データは、1件目のリポジトリのものとして扱う
+  const [repos, setRepos] = useState<string[]>(loadSelectedRepos);
+  const repo = repos[0] ?? "";
   const [repoHistory, setRepoHistory] = useState<string[]>(loadRepoHistory);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const repoBarRef = useRef<HTMLFormElement>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
-    prNumber: number;
+    pr: PrRef;
   } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
@@ -128,7 +133,9 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [prTitle, setPrTitle] = useState<string | null>(null);
   const [headerCollapsed, setHeaderCollapsed] = useState(loadHeaderCollapsed);
-  const [selectedPr, setSelectedPr] = useState<PrRef | null>(() => selectedPrFromLocation(loadRepo().trim()));
+  const [selectedPr, setSelectedPr] = useState<PrRef | null>(() =>
+    selectedPrFromLocation(loadSelectedRepos()[0] ?? ""),
+  );
   const selectedKey = selectedPr === null ? null : prKey(selectedPr);
   // 戻る・進むで repo の無い古い URL に戻ったときも、今のリポジトリの PR として開く
   const repoRef = useRef(repo);
@@ -186,10 +193,10 @@ export function App() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const { order, reorder, getRank } = usePrOrder(repo.trim());
-  const { hide, unhide, isHidden, hiddenSet } = useHiddenPrs(repo.trim());
+  const { order, reorder, getRank } = usePrOrder(repos);
+  const { hide, unhide, isHidden, hiddenSet } = useHiddenPrs(repos);
   const { active, dismissed, unreadCount, fetchNotifications, dismiss, dismissClosed, markRead, readIds } =
-    useNotifications(repo);
+    useNotifications(repos);
 
   // マウスはつまみのドラッグ、タッチは行の長押しで並べ替える
   const sensors = useSensors(
@@ -199,45 +206,51 @@ export function App() {
 
   const apiMode = filter === "reviewer-me" || filter === "closed" ? filter : "open";
 
+  const reposKey = repos.map((r) => r.trim()).join(",");
+
+  // リポジトリごとに /api/prs を呼んでまとめる。1つが失敗しても他のリポジトリの PR は出す
   const fetchPrs = useCallback(async () => {
-    if (!repo.trim()) {
+    const targets = reposKey ? reposKey.split(",").filter(Boolean) : [];
+    if (targets.length === 0) {
       setPrs([]);
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams();
-      params.set("repo", repo.trim());
-      if (apiMode === "reviewer-me") {
-        params.set("reviewer", "@me");
-      }
-      if (apiMode === "closed") {
-        params.set("state", "closed");
-      }
-      const res = await fetch(`/api/prs?${params}`);
-      if (!res.ok) {
-        throw new Error(`API error: ${res.status}`);
-      }
-      const data = await res.json();
-      if (data.error) {
-        throw new Error(data.error);
-      }
-      setPrs(data);
-      const trimmed = repo.trim();
-      if (trimmed) {
+      const { items, errors } = await fetchAllRepos(targets, async (target) => {
+        const params = new URLSearchParams();
+        params.set("repo", target);
+        if (apiMode === "reviewer-me") {
+          params.set("reviewer", "@me");
+        }
+        if (apiMode === "closed") {
+          params.set("state", "closed");
+        }
+        const res = await fetch(`/api/prs?${params}`);
+        if (!res.ok) {
+          throw new Error(`API error: ${res.status}`);
+        }
+        const data = await res.json();
+        if (data.error) {
+          throw new Error(data.error);
+        }
+        return data as PR[];
+      });
+      setPrs(items);
+      setError(errors.length > 0 ? errors.join(" / ") : null);
+      const succeeded = targets.filter((t) => !errors.some((e) => e.startsWith(`${t}: `)));
+      if (succeeded.length > 0) {
         setRepoHistory((prev) => {
-          const next = [trimmed, ...prev.filter((r) => r !== trimmed)];
+          const next = [...succeeded, ...prev.filter((r) => !succeeded.includes(r))];
           saveRepoHistory(next);
           return next;
         });
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "取得に失敗しました");
     } finally {
       setLoading(false);
     }
-  }, [apiMode, repo]);
+  }, [apiMode, reposKey]);
 
   useEffect(() => {
     fetchPrs();
@@ -246,22 +259,15 @@ export function App() {
 
   useEffect(() => {
     try {
-      appStorage.setItem(REPO_STORAGE_KEY, repo.trim());
+      appStorage.setItem(REPOS_STORAGE_KEY, JSON.stringify(reposKey ? reposKey.split(",") : []));
     } catch {
       // ignore
     }
-  }, [repo]);
+  }, [reposKey]);
 
-  const memoRepo = repo.trim();
-  const [memos, setMemos] = useState<PrMemos>({});
-
-  useEffect(() => {
-    try {
-      setMemos(parseMemos(appStorage.getItem(memoStorageKey(memoRepo))));
-    } catch {
-      setMemos({});
-    }
-  }, [memoRepo]);
+  // メモはリポジトリ単位で保存しているので、リポジトリごとに読む
+  const [memosByRepo, setMemosByRepo] = useState<Record<string, PrMemos>>({});
+  const memoOf = (ref: PrRef) => memosByRepo[ref.repo]?.[ref.number] ?? "";
 
   // タブはリポジトリをまたいで並べるので、PR の鍵(owner/repo#番号)で持つ
   const [prTabs, setPrTabs] = useState<string[]>(() => loadPrTabs(repo.trim()));
@@ -360,36 +366,51 @@ export function App() {
     [updatePrTabs],
   );
 
-  const tabMemos = Object.fromEntries(
-    visibleTabRefs.filter((ref) => ref.repo === memoRepo).map((ref) => [prKey(ref), memos[ref.number] ?? ""]),
-  );
+  // 一覧のリポジトリと、タブで開いている PR のリポジトリのメモを読む
+  const memoReposKey = [...new Set([...(reposKey ? reposKey.split(",") : []), ...visibleTabRefs.map((r) => r.repo)])]
+    .sort()
+    .join(",");
 
-  const updateMemo = useCallback(
-    (prNumber: number, text: string) => {
-      setMemos((prev) => {
-        const next = setMemo(prev, prNumber, text);
-        try {
-          appStorage.setItem(memoStorageKey(memoRepo), JSON.stringify(next));
-        } catch {
-          // ignore
-        }
-        return next;
-      });
-    },
-    [memoRepo],
-  );
+  useEffect(() => {
+    const next: Record<string, PrMemos> = {};
+    for (const r of memoReposKey ? memoReposKey.split(",") : []) {
+      try {
+        next[r] = parseMemos(appStorage.getItem(memoStorageKey(r)));
+      } catch {
+        next[r] = {};
+      }
+    }
+    setMemosByRepo(next);
+  }, [memoReposKey]);
+
+  const tabMemos = Object.fromEntries(visibleTabRefs.map((ref) => [prKey(ref), memoOf(ref)]));
+
+  const updateMemo = useCallback((ref: PrRef, text: string) => {
+    setMemosByRepo((prev) => {
+      const next = setMemo(prev[ref.repo] ?? {}, ref.number, text);
+      try {
+        appStorage.setItem(memoStorageKey(ref.repo), JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return { ...prev, [ref.repo]: next };
+    });
+  }, []);
 
   const handleRepoSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     fetchPrs();
   };
 
-  const visiblePrs = prs.filter((pr) => !isHidden(pr.number));
-  const hiddenPrs = prs.filter((pr) => isHidden(pr.number));
+  const visiblePrs = prs.filter((pr) => !isHidden(prKey(pr)));
+  const hiddenPrs = prs.filter((pr) => isHidden(prKey(pr)));
+  // 非表示の件数は、表示対象のリポジトリの分だけを数える
+  const hiddenCount = [...hiddenSet].filter((k) => repos.includes(parsePrKey(k)?.repo ?? "")).length;
 
+  // 複数のリポジトリの PR を1つの一覧に混ぜ、リポジトリをまたいで優先度を付ける
   const sortedPrs = [...visiblePrs].sort((a, b) => {
-    const aIdx = order.indexOf(a.number);
-    const bIdx = order.indexOf(b.number);
+    const aIdx = order.indexOf(prKey(a));
+    const bIdx = order.indexOf(prKey(b));
     if (aIdx !== -1 && bIdx !== -1) {
       return aIdx - bIdx;
     }
@@ -399,7 +420,7 @@ export function App() {
     if (bIdx !== -1) {
       return 1;
     }
-    return b.number - a.number;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime() || b.number - a.number;
   });
 
   const groupedByAuthor = (() => {
@@ -426,48 +447,48 @@ export function App() {
     }
 
     if (filter === "group-by-author") {
-      const activePr = sortedPrs.find((pr) => pr.number === dragActive.id);
-      const overPr = sortedPrs.find((pr) => pr.number === over.id);
+      const activePr = sortedPrs.find((pr) => prKey(pr) === dragActive.id);
+      const overPr = sortedPrs.find((pr) => prKey(pr) === over.id);
       if (!activePr || !overPr || activePr.author.login !== overPr.author.login) {
         return;
       }
 
-      const groupIds = sortedPrs.filter((pr) => pr.author.login === activePr.author.login).map((pr) => pr.number);
-      const oldIndex = groupIds.indexOf(dragActive.id as number);
-      const newIndex = groupIds.indexOf(over.id as number);
+      const groupIds = sortedPrs.filter((pr) => pr.author.login === activePr.author.login).map(prKey);
+      const oldIndex = groupIds.indexOf(dragActive.id as string);
+      const newIndex = groupIds.indexOf(over.id as string);
       if (oldIndex === -1 || newIndex === -1) {
         return;
       }
 
       const newGroupIds = [...groupIds];
       newGroupIds.splice(oldIndex, 1);
-      newGroupIds.splice(newIndex, 0, dragActive.id as number);
+      newGroupIds.splice(newIndex, 0, dragActive.id as string);
 
-      const fullIds = sortedPrs.map((pr) => pr.number);
+      const fullIds = sortedPrs.map(prKey);
       const groupIdSet = new Set(groupIds);
       let gi = 0;
       const result = fullIds.map((id) => (groupIdSet.has(id) ? newGroupIds[gi++] : id));
       reorder(result);
     } else {
-      const currentIds = sortedPrs.map((pr) => pr.number);
-      const oldIndex = currentIds.indexOf(dragActive.id as number);
-      const newIndex = currentIds.indexOf(over.id as number);
+      const currentIds = sortedPrs.map(prKey);
+      const oldIndex = currentIds.indexOf(dragActive.id as string);
+      const newIndex = currentIds.indexOf(over.id as string);
       if (oldIndex === -1 || newIndex === -1) {
         return;
       }
 
       const newIds = [...currentIds];
       newIds.splice(oldIndex, 1);
-      newIds.splice(newIndex, 0, dragActive.id as number);
+      newIds.splice(newIndex, 0, dragActive.id as string);
       reorder(newIds);
     }
   };
 
   const reviewers = (pr: PR) => pr.reviewRequests.map((r) => r.login).join(", ") || "—";
 
-  const confirmHide = (prNumber: number) => {
-    if (window.confirm(`#${prNumber} を非表示にしますか？`)) {
-      hide(prNumber);
+  const confirmHide = (ref: PrRef) => {
+    if (window.confirm(`#${ref.number} を非表示にしますか？`)) {
+      hide(prKey(ref));
     }
   };
 
@@ -586,7 +607,7 @@ export function App() {
             type="text"
             placeholder="owner/repo（例: yyYank/gh-chillbox）"
             value={repo}
-            onChange={(e) => setRepo(e.target.value)}
+            onChange={(e) => setRepos(e.target.value ? [e.target.value] : [])}
             onFocus={() => repoHistory.length > 0 && setDropdownOpen(true)}
           />
           {repoHistory.length > 0 && (
@@ -607,7 +628,7 @@ export function App() {
                     type="button"
                     className="repo-dropdown-select"
                     onClick={() => {
-                      setRepo(r);
+                      setRepos([r]);
                       setDropdownOpen(false);
                     }}
                   >
@@ -722,13 +743,13 @@ export function App() {
             >
               Author別
             </button>
-            {hiddenSet.size > 0 && (
+            {hiddenCount > 0 && (
               <button
                 type="button"
                 className={`filter-btn ${filter === "hidden" ? "active" : ""}`}
                 onClick={() => selectFilter("hidden")}
               >
-                非表示PR ({hiddenSet.size})
+                非表示PR ({hiddenCount})
               </button>
             )}
             {settingsDrawerItems}
@@ -766,7 +787,7 @@ export function App() {
                       </tr>
                     )}
                     {hiddenPrs.map((pr) => (
-                      <tr key={pr.number}>
+                      <tr key={prKey(pr)}>
                         <td className="col-number">
                           <a href={pr.url} target="_blank" rel="noopener noreferrer">
                             #{pr.number}
@@ -783,9 +804,9 @@ export function App() {
                         <td>{reviewers(pr)}</td>
                         <td className="col-date">{formatDate(pr.createdAt)}</td>
                         <td className="col-date">{formatDate(pr.updatedAt)}</td>
-                        <MemoCell memo={memos[pr.number] ?? ""} onChange={(text) => updateMemo(pr.number, text)} />
+                        <MemoCell memo={memoOf(pr)} onChange={(text) => updateMemo(pr, text)} />
                         <td>
-                          <button type="button" className="unhide-btn" onClick={() => unhide(pr.number)} title="再表示">
+                          <button type="button" className="unhide-btn" onClick={() => unhide(prKey(pr))} title="再表示">
                             <RotateCcw size={14} />
                           </button>
                         </td>
@@ -794,18 +815,14 @@ export function App() {
                   </tbody>
                 ) : filter === "group-by-author" ? (
                   groupedByAuthor.map(([author, groupPrs]) => (
-                    <SortableContext
-                      key={author}
-                      items={groupPrs.map((pr) => pr.number)}
-                      strategy={verticalListSortingStrategy}
-                    >
+                    <SortableContext key={author} items={groupPrs.map(prKey)} strategy={verticalListSortingStrategy}>
                       <tbody>
                         <tr className="group-header-row">
                           <td colSpan={11}>{author}</td>
                         </tr>
                         {groupPrs.map((pr, idx) => (
                           <SortableRow
-                            key={pr.number}
+                            key={prKey(pr)}
                             pr={pr}
                             rank={idx + 1}
                             reviewers={reviewers(pr)}
@@ -815,33 +832,33 @@ export function App() {
                               setContextMenu({
                                 x: e.clientX,
                                 y: e.clientY,
-                                prNumber: pr.number,
+                                pr,
                               });
                             }}
                             onDetail={openPrDetailInNewTab}
                             onHide={confirmHide}
-                            memo={memos[pr.number] ?? ""}
-                            onMemoChange={updateMemo}
+                            memo={memoOf(pr)}
+                            onMemoChange={(text) => updateMemo(pr, text)}
                           />
                         ))}
                       </tbody>
                     </SortableContext>
                   ))
                 ) : (
-                  <SortableContext items={sortedPrs.map((pr) => pr.number)} strategy={verticalListSortingStrategy}>
+                  <SortableContext items={sortedPrs.map(prKey)} strategy={verticalListSortingStrategy}>
                     <tbody>
                       {sortedPrs.length === 0 && !loading && (
                         <tr>
                           <td colSpan={11} className="empty">
-                            {repo.trim() ? "該当するPRがありません" : "リポジトリを入力してください"}
+                            {reposKey ? "該当するPRがありません" : "リポジトリを入力してください"}
                           </td>
                         </tr>
                       )}
                       {sortedPrs.map((pr) => (
                         <SortableRow
-                          key={pr.number}
+                          key={prKey(pr)}
                           pr={pr}
-                          rank={getRank(pr.number)}
+                          rank={getRank(prKey(pr))}
                           reviewers={reviewers(pr)}
                           formatDate={formatDate}
                           onContextMenu={(e) => {
@@ -849,13 +866,13 @@ export function App() {
                             setContextMenu({
                               x: e.clientX,
                               y: e.clientY,
-                              prNumber: pr.number,
+                              pr,
                             });
                           }}
                           onDetail={openPrDetailInNewTab}
                           onHide={confirmHide}
-                          memo={memos[pr.number] ?? ""}
-                          onMemoChange={updateMemo}
+                          memo={memoOf(pr)}
+                          onMemoChange={(text) => updateMemo(pr, text)}
                         />
                       ))}
                     </tbody>
@@ -872,7 +889,7 @@ export function App() {
           x={contextMenu.x}
           y={contextMenu.y}
           onHide={() => {
-            confirmHide(contextMenu.prNumber);
+            confirmHide(contextMenu.pr);
             setContextMenu(null);
           }}
           onClose={() => setContextMenu(null)}

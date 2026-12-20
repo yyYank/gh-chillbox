@@ -1,7 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, ChevronRight, EyeOff } from "lucide-react";
-import type { PR } from "../../types";
+import { prKey, type PR } from "../../types";
 import { MemoCell } from "./MemoCell";
 import { AuthorAvatar } from "./AuthorAvatar";
 import { prStateBadge } from "./pr-state";
@@ -13,9 +13,9 @@ type Props = {
   formatDate: (iso: string) => string;
   onContextMenu: (e: React.MouseEvent) => void;
   onDetail: (pr: PR) => void;
-  onHide: (prNumber: number) => void;
+  onHide: (pr: PR) => void;
   memo: string;
-  onMemoChange: (prNumber: number, text: string) => void;
+  onMemoChange: (text: string) => void;
 };
 
 export function SortableRow({
@@ -29,7 +29,7 @@ export function SortableRow({
   memo,
   onMemoChange,
 }: Props) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: pr.number });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: prKey(pr) });
 
   // タッチは行全体の長押しで掴み、マウスはつまみだけで掴む
   const { onTouchStart, ...handleListeners } = listeners ?? {};
@@ -74,7 +74,7 @@ export function SortableRow({
       <td>{reviewers}</td>
       <td className="col-date">{formatDate(pr.createdAt)}</td>
       <td className="col-date">{formatDate(pr.updatedAt)}</td>
-      <MemoCell memo={memo} onChange={(text) => onMemoChange(pr.number, text)} />
+      <MemoCell memo={memo} onChange={onMemoChange} />
       <td className="col-hide">
         <button
           type="button"
@@ -82,7 +82,7 @@ export function SortableRow({
           onClick={(e) => {
             // 行の onClick で詳細が開かないようにする
             e.stopPropagation();
-            onHide(pr.number);
+            onHide(pr);
           }}
           title="非表示"
         >

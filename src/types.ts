@@ -15,6 +15,8 @@ export type Filter = "open" | "reviewer-me" | "closed" | "group-by-author" | "hi
 
 export type AppNotification = {
   id: string;
+  // どのリポジトリの通知か。リポジトリごとに取得するようになる前に保存した通知には無い
+  repo?: string;
   type: string;
   prNumber: number;
   prTitle: string;
