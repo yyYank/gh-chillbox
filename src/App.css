@@ -667,35 +667,18 @@ th.col-rank {
     font-size: 14px;
     cursor: pointer;
   }
-  /* ファイル見出しのパスを階層で見せる。直前のファイルと共通の階層は薄く、変わった階層から強調する */
+  /* 長いパスは、スマホ幅だけ先頭側を省略する
   .diff-file-path {
     direction: rtl;
     text-align: left;
   }
-  /* 長いパスは先頭側を省略して、ファイル名に近い階層を残す */
+  /* ファイル名に近い階層を残す */
   .diff-path-inner {
     direction: ltr;
     unicode-bidi: isolate;
   }
-  .diff-path-dir {
-    color: var(--text-muted);
-    font-weight: 400;
-  }
-  .diff-path-dir-changed {
-    color: var(--text);
-    font-weight: 600;
-  }
-  .diff-path-sep {
-    color: var(--text-muted);
-    font-weight: 400;
-    opacity: 0.6;
-  }
-  .diff-path-file {
-    color: var(--text);
-    font-weight: 700;
-  }
   /* hunk の行は、何番目かと git が付けた文字列を出し、行番号の範囲は隠す。
-     PC 幅の既定（番号を隠す）より後に効くよう、親のクラスを付けて詳しくする */
+     番号の並びは PC 幅と同じ。範囲を隠す指定は、親のクラスを付けて詳しくする */
   .diff-hunk-content {
     display: flex;
     align-items: center;
@@ -724,25 +707,6 @@ th.col-rank {
   .diff-hunk-header-wrapped .diff-hunk-section {
     white-space: pre-wrap;
     word-break: break-all;
-  }
-  /* ファイルの直上のディレクトリごとに、見出しの左端へ色の帯を付ける */
-  .diff-file-header[data-dir-color="0"] {
-    border-left: 4px solid var(--dir-color-0);
-  }
-  .diff-file-header[data-dir-color="1"] {
-    border-left: 4px solid var(--dir-color-1);
-  }
-  .diff-file-header[data-dir-color="2"] {
-    border-left: 4px solid var(--dir-color-2);
-  }
-  .diff-file-header[data-dir-color="3"] {
-    border-left: 4px solid var(--dir-color-3);
-  }
-  .diff-file-header[data-dir-color="4"] {
-    border-left: 4px solid var(--dir-color-4);
-  }
-  .diff-file-header[data-dir-color="5"] {
-    border-left: 4px solid var(--dir-color-5);
   }
   /* ファイル見出しのパスを広く見せるため、Viewed はチェックだけにする */
   .diff-file-header .diff-viewed {
@@ -2428,6 +2392,44 @@ tr:hover .memo-view-empty {
   white-space: nowrap;
 }
 
+/* ファイル見出しのパスを階層で見せる。直前のファイルと共通の階層は薄く、変わった階層から強調する */
+.diff-path-dir {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.diff-path-dir-changed {
+  color: var(--text);
+  font-weight: 600;
+}
+.diff-path-sep {
+  color: var(--text-muted);
+  font-weight: 400;
+  opacity: 0.6;
+}
+.diff-path-file {
+  color: var(--text);
+  font-weight: 700;
+}
+/* ファイルの直上のディレクトリごとに、見出しの左端へ色の帯を付ける */
+.diff-file-header[data-dir-color="0"] {
+  border-left: 4px solid var(--dir-color-0);
+}
+.diff-file-header[data-dir-color="1"] {
+  border-left: 4px solid var(--dir-color-1);
+}
+.diff-file-header[data-dir-color="2"] {
+  border-left: 4px solid var(--dir-color-2);
+}
+.diff-file-header[data-dir-color="3"] {
+  border-left: 4px solid var(--dir-color-3);
+}
+.diff-file-header[data-dir-color="4"] {
+  border-left: 4px solid var(--dir-color-4);
+}
+.diff-file-header[data-dir-color="5"] {
+  border-left: 4px solid var(--dir-color-5);
+}
+
 .diff-file-stats {
   display: flex;
   gap: 8px;
@@ -2879,9 +2881,11 @@ tr:hover .memo-view-empty {
   color: var(--accent);
 }
 
-/* hunk の行の番号は、スマホ幅だけで出す */
+/* hunk の行の先頭に、このファイルで何番目かを出す */
 .diff-hunk-pos {
-  display: none;
+  margin-right: 8px;
+  font-style: normal;
+  font-weight: 600;
 }
 
 /* hunk の間を広げる操作 */

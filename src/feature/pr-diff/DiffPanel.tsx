@@ -866,7 +866,7 @@ function DiffLineRow({
 }
 
 // hunk の行の文字列を、番号・行番号の範囲・git が付けた文字列に分ける。
-// PC 幅では番号を隠して今と同じ並びに、スマホ幅では範囲を隠して番号と文字列を出す（App.css）
+// PC 幅では番号・範囲・文字列をすべて出し、スマホ幅では範囲を隠して番号と文字列を出す（App.css）
 function HunkHeaderText({ content, position }: { content: string; position?: HunkPosition }) {
   const [wrapped, setWrapped] = useState(false);
   const header = parseHunkHeader(content);
