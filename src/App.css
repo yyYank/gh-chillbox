@@ -2623,6 +2623,9 @@ tr:hover .memo-view-empty {
   max-height: calc(100vh - 64px);
   overflow-y: auto;
   word-break: normal;
+  /* 押すと消せるようにする */
+  pointer-events: auto;
+  cursor: pointer;
 }
 .diff-tree-row {
   white-space: pre;

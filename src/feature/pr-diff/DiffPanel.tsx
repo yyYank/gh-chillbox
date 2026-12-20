@@ -11,7 +11,7 @@ import { countViewed, resolveCollapsed, type FoldRecords, type ViewedStates } fr
 import { languageFromPath, highlightLine } from "./diff-highlight";
 import { stepFontSize, parseFontSize } from "./diff-font-size";
 import { isMarkdown } from "./diff-markdown";
-import { headerClickAction } from "./diff-header-click";
+import { headerClickAction, togglePathToast, type PathToast } from "./diff-header-click";
 import { dirColorIndex, pathStructure } from "./diff-path-structure";
 import { treeContextRows, type TreeContextRow } from "./diff-tree-context";
 import { MarkdownPreview } from "./MarkdownPreview";
@@ -20,7 +20,6 @@ import { clickLine, isLineSelected, selectionRange, type LineSelection } from ".
 import { appStorage } from "../../app-storage";
 
 const FONT_SIZE_STORAGE_KEY = "gh-chillbox:diff-font-size";
-const PATH_TOAST_MS = 2500;
 // トーストのツリーで、1つの階層に出す隣の差分の件数
 const TREE_TOAST_LIMIT = 5;
 // App.css の --dir-color-0〜5 と同じ数
@@ -75,8 +74,7 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
     [foldRecords, pullRequestId, viewedStates],
   );
   const [mdModes, setMdModes] = useState<Map<string, MdMode>>(new Map());
-  // 続けて押したときも表示時間を数え直せるよう、押すたびに id を変える
-  const [pathToast, setPathToast] = useState<{ path: string; id: number } | null>(null);
+  const [pathToast, setPathToast] = useState<PathToast | null>(null);
   const [fontSize, setFontSize] = useState(() => {
     try {
       return parseFontSize(appStorage.getItem(FONT_SIZE_STORAGE_KEY));
@@ -98,17 +96,26 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
     setLineSelection(null);
   }, [repo, prNumber]);
 
+  // 中身が増えて時間では読み切れないので、diff をスクロールしたら消す
+  const toastOpen = pathToast !== null;
   useEffect(() => {
-    if (!pathToast) {
+    if (!toastOpen) {
       return;
     }
-    const timer = setTimeout(() => setPathToast(null), PATH_TOAST_MS);
-    return () => clearTimeout(timer);
-  }, [pathToast]);
+    // 行が多くてトーストの中をスクロールしたときは消さない
+    const close = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest(".diff-tree-toast")) {
+        return;
+      }
+      setPathToast(null);
+    };
+    window.addEventListener("scroll", close, { capture: true, passive: true });
+    return () => window.removeEventListener("scroll", close, { capture: true });
+  }, [toastOpen]);
 
   const handleFileHeaderClick = (path: string) => {
     if (headerClickAction(window.innerWidth) === "toast") {
-      setPathToast((prev) => ({ path, id: (prev?.id ?? 0) + 1 }));
+      setPathToast((prev) => togglePathToast(prev, path));
       return;
     }
     onFileHeaderClick?.(path);
@@ -544,7 +551,12 @@ export function DiffPanel({ repo, prNumber, prTitle = "", prBody = "", onFileHea
       </div>
       {pathToast &&
         createPortal(
-          <div key={pathToast.id} className="diff-path-toast diff-tree-toast" role="status">
+          <div
+            key={pathToast.id}
+            className="diff-path-toast diff-tree-toast"
+            role="status"
+            onClick={() => setPathToast(null)}
+          >
             {treeContextRows(
               allFiles.map((f) => f.path),
               pathToast.path,
