@@ -869,11 +869,11 @@ export function PrDetail({
               ) : insightTab === "callgraph" ? (
                 <CallGraph repo={repo} prNumber={prNumber} />
               ) : insightTab === "api" ? (
-                <ApiPreview repo={repo} prNumber={prNumber} />
+                <ApiPreview repo={repo} prNumber={prNumber} prTitle={data?.title ?? ""} prBody={data?.body ?? ""} />
               ) : insightTab === "godoc" ? (
                 <GoDocPreview repo={repo} prNumber={prNumber} />
               ) : (
-                <TestsPreview repo={repo} prNumber={prNumber} />
+                <TestsPreview repo={repo} prNumber={prNumber} prTitle={data?.title ?? ""} prBody={data?.body ?? ""} />
               )}
             </div>
           )}

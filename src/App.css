@@ -3988,6 +3988,10 @@ tr:hover .memo-view-empty {
 .method-delete {
   --method-color: #f87171;
 }
+.api-endpoint-row {
+  display: flex;
+  align-items: center;
+}
 .api-endpoint-summary {
   display: flex;
   align-items: center;
@@ -4210,6 +4214,23 @@ tr:hover .memo-view-empty {
 .tests-case-name.deprecated {
   text-decoration: line-through;
   color: var(--text-muted);
+}
+
+.insight-ask-btn {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.insight-ask-btn:hover {
+  background: var(--surface-alt);
+  color: var(--text);
 }
 
 /* ===== PR tabs ===== */
