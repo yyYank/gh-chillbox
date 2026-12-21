@@ -1,25 +1,32 @@
 import { useState } from "react";
 import { Send, Trash2, X } from "lucide-react";
 import { renderMarkdown } from "../markdown/safe-html";
-import { formatLineRange, type ThreadAnchor, type ThreadMessage } from "./diff-threads";
+import type { ThreadMessage } from "./diff-threads";
 import { useSession } from "../session-store/session-store";
 import { useImageAttachments } from "../chat/use-image-attachments";
 import { AttachedImageList } from "../chat/AttachedImageList";
 
-type Props = {
-  anchor: ThreadAnchor;
+type Props<A extends { key: string }> = {
+  anchor: A;
+  title: string;
+  placeholder: string;
+  // 質問の対象を表す、/api/chat に渡す項目
+  target: Record<string, unknown>;
   messages: ThreadMessage[];
   repo: string;
   prNumber: number;
   prTitle: string;
   prBody: string;
-  onAppend: (anchor: ThreadAnchor, msg: ThreadMessage) => void;
+  onAppend: (anchor: A, msg: ThreadMessage) => void;
   onDelete: (key: string) => void;
   onCancel: () => void;
 };
 
-export function DiffThreadView({
+export function DiffThreadView<A extends { key: string }>({
   anchor,
+  title,
+  placeholder,
+  target,
   messages,
   repo,
   prNumber,
@@ -28,13 +35,12 @@ export function DiffThreadView({
   onAppend,
   onDelete,
   onCancel,
-}: Props) {
+}: Props<A>) {
   const [input, setInput] = useState("");
   // 返事待ちの間に画面が破棄されても、戻ったときに待ち状態を出せるよう置き場所に持つ
   const [loading, setLoading] = useSession(`diff-thread:${repo}:${prNumber}:${anchor.key}:loading`, false);
   const { images, dragOver, dropHandlers, removeImage, clearImages } = useImageAttachments();
   const isNew = messages.length === 0;
-  const range = formatLineRange(anchor.start, anchor.end);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +54,7 @@ export function DiffThreadView({
     clearImages();
     setLoading(true);
     try {
-      const payload: Record<string, unknown> = { repo, prNumber, question, prTitle, prBody, diffThread: anchor };
+      const payload: Record<string, unknown> = { repo, prNumber, question, prTitle, prBody, ...target };
       if (images.length > 0) {
         payload.imagePaths = images.map((img) => img.path);
       }
@@ -73,7 +79,7 @@ export function DiffThreadView({
   return (
     <div className="diff-thread">
       <div className="diff-thread-header">
-        <span className="diff-thread-range">{range}</span>
+        <span className="diff-thread-range">{title}</span>
         {isNew ? (
           <button type="button" className="diff-thread-icon-btn" title="キャンセル" onClick={onCancel}>
             <X size={14} />
@@ -117,7 +123,7 @@ export function DiffThreadView({
       >
         <textarea
           className="chat-input"
-          placeholder={isNew ? "この行について質問…" : "返信…"}
+          placeholder={isNew ? placeholder : "返信…"}
           value={input}
           autoFocus={isNew}
           onChange={(e) => setInput(e.target.value)}
