@@ -25,6 +25,15 @@ describe("insightTargetParts", () => {
     expect(text).toContain("対象: GET /users");
   });
 
+  it("まとめての質問は一覧として渡し、漏れなく確認するよう伝える", () => {
+    const group = { ...target, kind: "tests" as const, path: undefined, title: "全テスト（差分）", detail: "- x" };
+    const text = insightTargetParts(group, "abc").join("\n");
+    expect(text).toContain("## 質問対象のテストケース一覧");
+    expect(text).toContain("漏れなく");
+    expect(text).toContain("対象: 全テスト（差分）\n- x");
+    expect(text).not.toContain("ファイル: undefined");
+  });
+
   it("削除されたものは head に無く、変更前の情報だと伝える", () => {
     const text = insightTargetParts({ ...target, removed: true }, "abc").join("\n");
     expect(text).toContain("このPRで削除されたため head には無い");

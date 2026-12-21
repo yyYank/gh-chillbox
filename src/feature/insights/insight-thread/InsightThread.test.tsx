@@ -107,6 +107,44 @@ describe("Insight の質問スレッド", () => {
     expect(container.querySelector(".api-endpoint-detail")).toBeNull();
   });
 
+  it.each([
+    ["表示中の全テストについて質問", undefined],
+    ["このファイルの全テストについて質問", "a.test.ts"],
+  ])("「%s」から、テストの一覧を対象にして送る", async (title, path) => {
+    await act(async () => root.render(<TestsPreview {...pr} />));
+    await click(title);
+    await ask("テスト観点をすべて教えて");
+
+    const target = calls.find((c) => c.url === "/api/chat")?.body.insightTarget as Record<string, unknown>;
+    expect(target).toMatchObject({ kind: "tests", detail: expect.stringContaining("x（L3、added）") });
+    expect(target.path).toBe(path);
+    expect(container.textContent).toContain("回答です");
+  });
+
+  it.each([
+    ["表示中の全 endpoint について質問", undefined],
+    ["このファイルの全 endpoint について質問", "api.yaml"],
+  ])("「%s」から、endpoint の一覧を対象にして送る", async (title, path) => {
+    await act(async () => root.render(<ApiPreview {...pr} />));
+    await click(title);
+    await ask("影響をすべて教えて");
+
+    const target = calls.find((c) => c.url === "/api/chat")?.body.insightTarget as Record<string, unknown>;
+    expect(target).toMatchObject({ kind: "endpoints", detail: expect.stringContaining("GET /users") });
+    expect(target.path).toBe(path);
+  });
+
+  it("差分でした全体への質問は、全部に切り替えると出ない", async () => {
+    await act(async () => root.render(<TestsPreview {...pr} />));
+    await click("表示中の全テストについて質問");
+    await ask("差分の質問です");
+    const all = [...container.querySelectorAll("button")].find((b) => b.textContent === "全部");
+    await act(async () => all?.click());
+
+    expect(container.textContent).not.toContain("差分の質問です");
+    expect(container.querySelector('button[title="表示中の全テストについて質問"]')).not.toBeNull();
+  });
+
   it("会話は diff と別に保存され、画面を読み直しても残る", async () => {
     await act(async () => root.render(<TestsPreview {...pr} />));
     await click("このテストについて質問");

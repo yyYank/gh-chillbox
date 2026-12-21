@@ -1,18 +1,32 @@
 import { MessageSquarePlus } from "lucide-react";
 import { DiffThreadView } from "../../pr-diff/DiffThreadView";
 import type { InsightTarget } from "./insight-target";
-import type { InsightThreadState, PrContext } from "./useInsightThread";
+import { useInsightThread, type InsightThreadState, type PrContext } from "./useInsightThread";
 
-const SUBJECTS: Record<InsightTarget["kind"], string> = { test: "このテスト", endpoint: "この endpoint " };
+const SUBJECTS: Record<InsightTarget["kind"], string> = {
+  test: "このテスト",
+  endpoint: "この endpoint ",
+  tests: "全テスト",
+  endpoints: "全 endpoint ",
+};
 
-export function InsightAskButton({ kind, thread }: { kind: InsightTarget["kind"]; thread: InsightThreadState }) {
+function subjectOf({ kind, path }: InsightTarget): string {
+  const isList = kind === "tests" || kind === "endpoints";
+  const range = isList ? (path === undefined ? "表示中の" : "このファイルの") : "";
+  return `${range}${SUBJECTS[kind]}`;
+}
+
+type AskButtonProps = { target: InsightTarget; thread: InsightThreadState; withText?: boolean };
+
+export function InsightAskButton({ target, thread, withText = false }: AskButtonProps) {
   if (thread.visible) {
     return null;
   }
-  const label = `${SUBJECTS[kind]}について質問`;
+  const label = `${subjectOf(target)}について質問`;
   return (
     <button type="button" className="insight-ask-btn" title={label} aria-label={label} onClick={thread.start}>
       <MessageSquarePlus size={14} />
+      {withText && label}
     </button>
   );
 }
@@ -31,9 +45,10 @@ export function InsightThread({
   }
   return (
     <DiffThreadView
+      key={target.key}
       anchor={target}
       title={target.title}
-      placeholder={`${SUBJECTS[target.kind]}について質問…`}
+      placeholder={`${subjectOf(target)}について質問…`}
       target={{ insightTarget: target }}
       messages={thread.messages}
       {...pr}
@@ -41,5 +56,16 @@ export function InsightThread({
       onDelete={thread.remove}
       onCancel={thread.cancel}
     />
+  );
+}
+
+// 一覧の上部に置く、表示中のものすべてについての質問
+export function InsightAskAll({ pr, target }: { pr: PrContext; target: InsightTarget }) {
+  const thread = useInsightThread(pr, target);
+  return (
+    <div className="insight-ask-all">
+      <InsightAskButton target={target} thread={thread} withText />
+      <InsightThread pr={pr} target={target} thread={thread} />
+    </div>
   );
 }

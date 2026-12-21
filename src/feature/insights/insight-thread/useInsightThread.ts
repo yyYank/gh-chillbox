@@ -14,17 +14,18 @@ export function useInsightThread({ repo, prNumber }: PrContext, target: InsightT
   const sessionKey = `${AREA}:${repo}:${prNumber}`;
   initSession(sessionKey, () => loadThreads<InsightTarget>(repo, prNumber, AREA));
   const [threads, setThreads] = useSession<ThreadMap<InsightTarget>>(sessionKey, {});
-  const [pending, setPending] = useState(false);
+  // 差分/全部の切り替えで対象が変わったら入力欄を閉じるよう、開いた対象のキーで持つ
+  const [pendingKey, setPendingKey] = useState<string | null>(null);
   const messages = threads[target.key]?.messages ?? [];
 
   return {
     messages,
-    visible: pending || messages.length > 0,
-    start: () => setPending(true),
-    cancel: () => setPending(false),
+    visible: pendingKey === target.key || messages.length > 0,
+    start: () => setPendingKey(target.key),
+    cancel: () => setPendingKey(null),
     append: (anchor: InsightTarget, msg: ThreadMessage) => {
       setThreads(appendThreadMessage(repo, prNumber, anchor, msg, AREA));
-      setPending(false);
+      setPendingKey(null);
     },
     remove: (key: string) => {
       setThreads(removeThread<InsightTarget>(repo, prNumber, key, AREA));

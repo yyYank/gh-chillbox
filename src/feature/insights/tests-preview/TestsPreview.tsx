@@ -8,10 +8,10 @@ import {
   type TestCategory,
   type TestFileItem,
 } from "./tests-preview";
-import { useScopedFetch } from "../scope-preview/useScopedFetch";
+import { useScopedFetch, type Scope } from "../scope-preview/useScopedFetch";
 import { ScopeToggle } from "../scope-preview/ScopeToggle";
-import { InsightAskButton, InsightThread } from "../insight-thread/InsightThread";
-import { testTargets, type InsightTarget } from "../insight-thread/insight-target";
+import { InsightAskAll, InsightAskButton, InsightThread } from "../insight-thread/InsightThread";
+import { testGroupTarget, testTargets, type InsightTarget } from "../insight-thread/insight-target";
 import { useInsightThread, type PrContext } from "../insight-thread/useInsightThread";
 
 const CHANGE_LABELS: Record<Exclude<TestCaseChange, "unchanged">, string> = {
@@ -44,6 +44,7 @@ export function TestsPreview(pr: PrContext) {
           ))}
         </div>
       )}
+      {files && files.length > 0 && <InsightAskAll pr={pr} target={testGroupTarget(files, scope)} />}
       {files?.length === 0 && (
         <div className="api-preview-empty">
           {scope === "changed" ? "この PR でテストケースの変更はありません" : "テストファイルが見つかりません"}
@@ -59,7 +60,7 @@ export function TestsPreview(pr: PrContext) {
             <div key={category} className="api-tag-group">
               <div className="api-tag">{CATEGORY_LABELS[category]}</div>
               {inCategory.map((f) => (
-                <TestFileView key={f.path} file={f} fullPath={scope === "changed"} pr={pr} targets={targets} />
+                <TestFileView key={f.path} file={f} scope={scope} pr={pr} targets={targets} />
               ))}
             </div>
           );
@@ -82,22 +83,28 @@ function SummaryRow({ label, summary }: { label: string; summary: CategorySummar
 
 type TestFileViewProps = {
   file: TestFileItem;
-  fullPath: boolean;
+  scope: Scope;
   pr: PrContext;
   targets: Map<TestCaseItem, InsightTarget>;
 };
 
-function TestFileView({ file, fullPath, pr, targets }: TestFileViewProps) {
+function TestFileView({ file, scope, pr, targets }: TestFileViewProps) {
+  const fileTarget = testGroupTarget([file], scope, file.path);
+  const thread = useInsightThread(pr, fileTarget);
   return (
     <section className="api-spec">
       <header className="api-spec-header">
         <span className="api-spec-path">{file.path}</span>
         <span className="api-badge">{file.framework}</span>
+        <InsightAskButton target={fileTarget} thread={thread} />
       </header>
+      <InsightThread pr={pr} target={fileTarget} thread={thread} />
       <ul className="tests-cases">
         {file.cases.map((c) => {
           const target = targets.get(c);
-          return target && <TestCaseView key={target.key} item={c} fullPath={fullPath} pr={pr} target={target} />;
+          return (
+            target && <TestCaseView key={target.key} item={c} fullPath={scope === "changed"} pr={pr} target={target} />
+          );
         })}
       </ul>
     </section>
@@ -130,7 +137,7 @@ function TestCaseView({ item: c, fullPath, pr, target }: TestCaseViewProps) {
           </span>
         )}
         <span className="api-muted">L{c.line}</span>
-        <InsightAskButton kind="test" thread={thread} />
+        <InsightAskButton target={target} thread={thread} />
       </li>
       {thread.visible && (
         <li>

@@ -11,8 +11,8 @@ import {
 } from "./api-preview";
 import { useScopedFetch } from "../scope-preview/useScopedFetch";
 import { ScopeToggle } from "../scope-preview/ScopeToggle";
-import { InsightAskButton, InsightThread } from "../insight-thread/InsightThread";
-import { endpointTarget } from "../insight-thread/insight-target";
+import { InsightAskAll, InsightAskButton, InsightThread } from "../insight-thread/InsightThread";
+import { endpointGroupTarget, endpointTarget } from "../insight-thread/insight-target";
 import { useInsightThread, type PrContext } from "../insight-thread/useInsightThread";
 
 const CHANGE_LABELS: Record<Exclude<EndpointChange, "unchanged">, string> = {
@@ -29,6 +29,9 @@ export function ApiPreview(pr: PrContext) {
   const { repo, prNumber } = pr;
   const current = useScopedFetch<SpecFile>("openapi", "files", repo, prNumber);
   const scope = current.scope;
+  const visible = (current.data ?? [])
+    .map((f) => ({ path: f.path, endpoints: visibleEndpoints(f.spec.endpoints, scope) }))
+    .filter((f) => f.endpoints.length > 0);
 
   return (
     <div className="api-preview">
@@ -43,6 +46,7 @@ export function ApiPreview(pr: PrContext) {
             : "OpenAPI ファイルが見つかりません"}
         </div>
       )}
+      {visible.length > 0 && <InsightAskAll pr={pr} target={endpointGroupTarget(visible, scope)} />}
       {current.data?.map((f) => (
         <SpecView key={f.path} file={f} scope={scope} pr={pr} />
       ))}
@@ -51,14 +55,19 @@ export function ApiPreview(pr: PrContext) {
 }
 
 function SpecView({ file, scope, pr }: { file: SpecFile; scope: Scope; pr: PrContext }) {
-  const groups = groupByTag(visibleEndpoints(file.spec.endpoints, scope));
+  const endpoints = visibleEndpoints(file.spec.endpoints, scope);
+  const groups = groupByTag(endpoints);
+  const fileTarget = endpointGroupTarget([{ path: file.path, endpoints }], scope, file.path);
+  const thread = useInsightThread(pr, fileTarget);
   return (
     <section className="api-spec">
       <header className="api-spec-header">
         <span className="api-spec-path">{file.path}</span>
         {file.changed && <span className="api-badge changed">変更</span>}
         <span className="api-badge">{file.spec.version === "2.0" ? "Swagger 2.0" : "OpenAPI 3.x"}</span>
+        {endpoints.length > 0 && <InsightAskButton target={fileTarget} thread={thread} />}
       </header>
+      <InsightThread pr={pr} target={fileTarget} thread={thread} />
       {file.spec.title && <div className="api-spec-title">{file.spec.title}</div>}
       {file.baseParseFailed && (
         <div className="api-spec-warning">変更前のファイルを解析できなかったため、差分を判定できません</div>
@@ -95,7 +104,7 @@ function EndpointView({ endpoint: e, specPath, pr }: EndpointViewProps) {
           )}
           {e.summary && <span className="api-summary">{e.summary}</span>}
         </button>
-        <InsightAskButton kind="endpoint" thread={thread} />
+        <InsightAskButton target={target} thread={thread} />
       </div>
       <InsightThread pr={pr} target={target} thread={thread} />
 

@@ -1,11 +1,14 @@
 import type { ApiEndpoint } from "../api-preview/api-preview";
+import type { Scope } from "../scope-preview/useScopedFetch";
 import type { TestCaseItem, TestFileItem } from "../tests-preview/tests-preview";
 
 // server/chat/chat-insight-target.ts の InsightTarget と同じ形（/api/chat の insightTarget）
 export type InsightTarget = {
   key: string;
-  kind: "test" | "endpoint";
-  path: string;
+  // tests と endpoints は、一覧をまとめて質問するとき
+  kind: "test" | "endpoint" | "tests" | "endpoints";
+  // 複数のファイルにまたがるときは無し
+  path?: string;
   title: string;
   detail: string;
   removed: boolean;
@@ -48,4 +51,68 @@ export function endpointTarget(specPath: string, e: ApiEndpoint): InsightTarget 
     ].join("\n"),
     removed: e.change === "removed",
   };
+}
+
+// 質問文が膨らみすぎないよう、一覧に名前を載せるのはここまで。超えるファイルはパスと件数だけにする
+export const MAX_LISTED_ITEMS = 500;
+
+const SCOPE_LABELS: Record<Scope, string> = { changed: "差分", all: "全部" };
+
+type ListedFile = { path: string; items: string[] };
+
+function listDetail(files: ListedFile[]): string {
+  let listed = 0;
+  return files
+    .flatMap(({ path, items }) => {
+      if (listed + items.length > MAX_LISTED_ITEMS) {
+        return [`${path}（${items.length}件。名前は省略）`];
+      }
+      listed += items.length;
+      return [path, ...items.map((item) => `- ${item}`)];
+    })
+    .join("\n");
+}
+
+// path を渡すとそのファイルだけ、渡さなければ表示中の全ファイルについての質問になる
+function groupTarget(
+  kind: "tests" | "endpoints",
+  subject: string,
+  files: ListedFile[],
+  scope: Scope,
+  path?: string,
+): InsightTarget {
+  return {
+    key: `insight:${kind}:${JSON.stringify(path === undefined ? [scope] : [scope, path])}`,
+    kind,
+    path,
+    title: `${path === undefined ? "" : `${path} の`}${subject}（${SCOPE_LABELS[scope]}）`,
+    detail: listDetail(files),
+    removed: false,
+  };
+}
+
+export function testGroupTarget(files: TestFileItem[], scope: Scope, path?: string): InsightTarget {
+  const listed = files.map((f) => ({
+    path: f.path,
+    items: f.cases.map((c) => {
+      const line = `${c.change === "removed" ? "変更前の " : ""}L${c.line}`;
+      return `[${c.kind}] ${c.names.join(" > ")}（${line}、${c.change}）`;
+    }),
+  }));
+  return groupTarget("tests", "全テスト", listed, scope, path);
+}
+
+export function endpointGroupTarget(
+  files: { path: string; endpoints: ApiEndpoint[] }[],
+  scope: Scope,
+  path?: string,
+): InsightTarget {
+  const listed = files.map((f) => ({
+    path: f.path,
+    items: f.endpoints.map((e) => {
+      const parts = e.changedParts.length > 0 ? `: ${e.changedParts.join(", ")}` : "";
+      return `${e.method} ${e.path}（${e.change}${parts}）`;
+    }),
+  }));
+  return groupTarget("endpoints", "全 endpoint", listed, scope, path);
 }

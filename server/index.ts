@@ -355,7 +355,7 @@ type ChatBody = {
 };
 
 // 専用のスレッドを持つ質問の対象。どちらも無ければ PR 全体の Chat
-function threadTarget({ diffThread, insightTarget }: ChatBody): { key: string; path: string } | undefined {
+function threadTarget({ diffThread, insightTarget }: ChatBody): { key: string; path?: string } | undefined {
   return diffThread ?? insightTarget;
 }
 

@@ -4228,6 +4228,13 @@ tr:hover .memo-view-empty {
   color: var(--text-muted);
   cursor: pointer;
 }
+.insight-ask-all {
+  margin-bottom: 10px;
+}
+.insight-ask-all .insight-ask-btn {
+  gap: 6px;
+  margin-left: 0;
+}
 .insight-ask-btn:hover {
   background: var(--surface-alt);
   color: var(--text);
