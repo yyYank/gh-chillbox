@@ -13,10 +13,6 @@ export type ThreadAnchor = {
   code: string;
 };
 
-export type DiffThread = ThreadAnchor & {
-  messages: ThreadMessage[];
-};
-
 // GitHub と同じく、新ファイル側の行は R、削除行は L で表す
 export function lineLabel(line: DiffLine): string | null {
   if (line.newLine !== null) {

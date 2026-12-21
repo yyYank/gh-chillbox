@@ -20,7 +20,7 @@ import { foldRegions, visibleRows, type FoldRegion } from "./diff-indent-fold";
 import { hunkPositions, parseHunkHeader } from "./diff-hunk-header";
 
 type HunkPosition = { index: number; total: number };
-import { buildThreadAnchor, lineLabel, type ThreadAnchor, type ThreadMessage } from "./diff-threads";
+import { buildThreadAnchor, formatLineRange, lineLabel, type ThreadAnchor, type ThreadMessage } from "./diff-threads";
 import { loadThreads, appendThreadMessage, removeThread, type ThreadMap } from "./diff-thread-storage";
 import { DiffThreadView } from "./DiffThreadView";
 import { initSession, loadSessionOnce, useSession, type LoadState } from "../session-store/session-store";
@@ -734,6 +734,9 @@ export function DiffPanel({
                             <DiffThreadView
                               key={anchor.key}
                               anchor={anchor}
+                              title={formatLineRange(anchor.start, anchor.end)}
+                              placeholder="この行について質問…"
+                              target={{ diffThread: anchor }}
                               messages={messages}
                               repo={repo}
                               prNumber={prNumber}
