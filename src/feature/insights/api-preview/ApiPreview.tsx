@@ -11,6 +11,9 @@ import {
 } from "./api-preview";
 import { useScopedFetch } from "../scope-preview/useScopedFetch";
 import { ScopeToggle } from "../scope-preview/ScopeToggle";
+import { InsightAskButton, InsightThread } from "../insight-thread/InsightThread";
+import { endpointTarget } from "../insight-thread/insight-target";
+import { useInsightThread, type PrContext } from "../insight-thread/useInsightThread";
 
 const CHANGE_LABELS: Record<Exclude<EndpointChange, "unchanged">, string> = {
   added: "追加",
@@ -19,15 +22,11 @@ const CHANGE_LABELS: Record<Exclude<EndpointChange, "unchanged">, string> = {
   unknown: "差分不明",
 };
 
-type Props = {
-  repo: string;
-  prNumber: number;
-};
-
 // 同じ参照が何度も出るスキーマで表示が膨らまないよう、ネストはここまで
 const MAX_SCHEMA_DEPTH = 6;
 
-export function ApiPreview({ repo, prNumber }: Props) {
+export function ApiPreview(pr: PrContext) {
+  const { repo, prNumber } = pr;
   const current = useScopedFetch<SpecFile>("openapi", "files", repo, prNumber);
   const scope = current.scope;
 
@@ -45,13 +44,13 @@ export function ApiPreview({ repo, prNumber }: Props) {
         </div>
       )}
       {current.data?.map((f) => (
-        <SpecView key={f.path} file={f} scope={scope} />
+        <SpecView key={f.path} file={f} scope={scope} pr={pr} />
       ))}
     </div>
   );
 }
 
-function SpecView({ file, scope }: { file: SpecFile; scope: Scope }) {
+function SpecView({ file, scope, pr }: { file: SpecFile; scope: Scope; pr: PrContext }) {
   const groups = groupByTag(visibleEndpoints(file.spec.endpoints, scope));
   return (
     <section className="api-spec">
@@ -69,7 +68,7 @@ function SpecView({ file, scope }: { file: SpecFile; scope: Scope }) {
         <div key={g.tag} className="api-tag-group">
           <div className="api-tag">{g.tag}</div>
           {g.endpoints.map((e) => (
-            <EndpointView key={`${e.method} ${e.path}`} endpoint={e} />
+            <EndpointView key={`${e.method} ${e.path}`} endpoint={e} specPath={file.path} pr={pr} />
           ))}
         </div>
       ))}
@@ -77,18 +76,28 @@ function SpecView({ file, scope }: { file: SpecFile; scope: Scope }) {
   );
 }
 
-function EndpointView({ endpoint: e }: { endpoint: ApiEndpoint }) {
+type EndpointViewProps = { endpoint: ApiEndpoint; specPath: string; pr: PrContext };
+
+function EndpointView({ endpoint: e, specPath, pr }: EndpointViewProps) {
+  const target = endpointTarget(specPath, e);
+  const thread = useInsightThread(pr, target);
   const [open, setOpen] = useState(false);
   const method = e.method.toLowerCase();
   return (
     <div className={`api-endpoint method-${method} change-${e.change}`}>
-      <button type="button" className="api-endpoint-summary" onClick={() => setOpen(!open)}>
-        {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        <span className={`api-method method-${method}`}>{e.method}</span>
-        <span className={`api-path${e.deprecated || e.change === "removed" ? " deprecated" : ""}`}>{e.path}</span>
-        {e.change !== "unchanged" && <span className={`api-badge change-${e.change}`}>{CHANGE_LABELS[e.change]}</span>}
-        {e.summary && <span className="api-summary">{e.summary}</span>}
-      </button>
+      <div className="api-endpoint-row">
+        <button type="button" className="api-endpoint-summary" onClick={() => setOpen(!open)}>
+          {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          <span className={`api-method method-${method}`}>{e.method}</span>
+          <span className={`api-path${e.deprecated || e.change === "removed" ? " deprecated" : ""}`}>{e.path}</span>
+          {e.change !== "unchanged" && (
+            <span className={`api-badge change-${e.change}`}>{CHANGE_LABELS[e.change]}</span>
+          )}
+          {e.summary && <span className="api-summary">{e.summary}</span>}
+        </button>
+        <InsightAskButton kind="endpoint" thread={thread} />
+      </div>
+      <InsightThread pr={pr} target={target} thread={thread} />
 
       {open && (
         <div className="api-endpoint-detail">

@@ -14,6 +14,7 @@ import { claudeArgs, execWithStdin } from "./chat/claude-cli";
 import { fillPrInfo } from "./chat/chat-pr-info";
 import { startDiffFetch } from "./chat/chat-diff";
 import { targetFileParts } from "./chat/chat-target-file";
+import { insightTargetParts, type InsightTarget } from "./chat/chat-insight-target";
 import { isApproved } from "./approval/pr-approval";
 import { type PrState, closedPrNumbers, parsePrState } from "./pr-state/pr-state";
 import { UPLOAD_DIR, imagePromptParts, saveUploadedImage } from "./chat/chat-image";
@@ -349,8 +350,14 @@ type ChatBody = {
   includeDiff?: boolean;
   quotedFromRewritten?: boolean;
   diffThread?: { key: string; path: string; start: string; end: string; code: string };
+  insightTarget?: InsightTarget;
   imagePaths?: string[];
 };
+
+// 専用のスレッドを持つ質問の対象。どちらも無ければ PR 全体の Chat
+function threadTarget({ diffThread, insightTarget }: ChatBody): { key: string; path: string } | undefined {
+  return diffThread ?? insightTarget;
+}
 
 async function fetchPrDiff(repo: string, prNumber: number): Promise<string> {
   const { stdout } = await execFileAsync("gh", ["pr", "diff", String(prNumber), "--repo", repo]);
@@ -362,7 +369,7 @@ function startChatDiffFetch(body: ChatBody): Promise<string | null> {
 }
 
 async function buildContextParts(body: ChatBody, nonce: string, diff: Promise<string | null>): Promise<string[]> {
-  const { files, quotedText, quotedFromRewritten, diffThread } = body;
+  const { files, quotedText, quotedFromRewritten, diffThread, insightTarget } = body;
   const parts: string[] = [];
 
   if (diffThread) {
@@ -370,6 +377,8 @@ async function buildContextParts(body: ChatBody, nonce: string, diff: Promise<st
       `## 質問対象のdiff行（${diffThread.path} ${diffThread.start}〜${diffThread.end}、R=変更後の行番号 L=変更前の行番号）`,
       untrustedBlock("diff", diffThread.code, nonce),
     );
+  } else if (insightTarget) {
+    parts.push(...insightTargetParts(insightTarget, nonce));
   } else if (quotedText) {
     parts.push(
       quotedFromRewritten
@@ -402,11 +411,12 @@ async function buildInitialPrompt(
   body: ChatBody,
   nonce: string,
   diff: Promise<string | null>,
-  // diff 行の質問のときの対象ファイル全文。取れなければ null
+  // diff 行や Insight の項目の質問のときの対象ファイル全文。取れなければ null
   targetFile: Promise<string | null> = Promise.resolve(null),
 ): Promise<string> {
-  const { repo, prNumber, question, prTitle, prBody, diffThread } = body;
-  const fileParts = diffThread ? targetFileParts(diffThread.path, await targetFile, nonce) : [];
+  const { repo, prNumber, question, prTitle, prBody } = body;
+  const targetPath = threadTarget(body)?.path;
+  const fileParts = targetPath ? targetFileParts(targetPath, await targetFile, nonce) : [];
   const prUrl = `https://github.com/${repo}/pull/${prNumber}`;
   const parts = [
     `GitHub PR: ${prUrl}`,
@@ -449,7 +459,7 @@ app.post("/chat/preview", async (c) => {
     return c.json({ error: "repo must be owner/name and prNumber must be a positive integer" }, 400);
   }
 
-  const sessionKey = chatSessionKey({ repo, prNumber, threadKey: body.diffThread?.key });
+  const sessionKey = chatSessionKey({ repo, prNumber, threadKey: threadTarget(body)?.key });
   const hasSession = chatSessions.has(sessionKey);
 
   if (hasSession) {
@@ -487,7 +497,7 @@ app.post("/chat", async (c) => {
     return c.json({ error: "repo must be owner/name and prNumber must be a positive integer" }, 400);
   }
 
-  const sessionKey = chatSessionKey({ repo, prNumber, threadKey: body.diffThread?.key });
+  const sessionKey = chatSessionKey({ repo, prNumber, threadKey: threadTarget(body)?.key });
   const existingSessionId = chatSessions.get(sessionKey);
 
   const allowedTools =
@@ -526,8 +536,8 @@ app.post("/chat", async (c) => {
     });
     // 後で await するまでに失敗しても、未処理の reject でサーバーを落とさないようにする
     fetched.catch(() => {});
-    // diff 行の最初の質問では対象ファイルを質問文に入れる。削除されたファイルなどで取れなければ入れずに続行する
-    const targetPath = existingSessionId ? undefined : filledBody.diffThread?.path;
+    // diff 行や Insight の項目の最初の質問では対象ファイルを質問文に入れる。削除されたファイルなどで取れなければ入れずに続行する
+    const targetPath = existingSessionId ? undefined : threadTarget(filledBody)?.path;
     const targetFile: Promise<string | null> = targetPath
       ? fetched.then((repoDir) => gitOutput(repoDir, ["show", `${sha}:${targetPath}`])).catch(() => null)
       : Promise.resolve(null);

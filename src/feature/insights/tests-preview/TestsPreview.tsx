@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   summarize,
   visibleTestFiles,
@@ -9,11 +10,9 @@ import {
 } from "./tests-preview";
 import { useScopedFetch } from "../scope-preview/useScopedFetch";
 import { ScopeToggle } from "../scope-preview/ScopeToggle";
-
-type Props = {
-  repo: string;
-  prNumber: number;
-};
+import { InsightAskButton, InsightThread } from "../insight-thread/InsightThread";
+import { testTargets, type InsightTarget } from "../insight-thread/insight-target";
+import { useInsightThread, type PrContext } from "../insight-thread/useInsightThread";
 
 const CHANGE_LABELS: Record<Exclude<TestCaseChange, "unchanged">, string> = {
   added: "追加",
@@ -23,11 +22,14 @@ const CHANGE_LABELS: Record<Exclude<TestCaseChange, "unchanged">, string> = {
 
 const CATEGORY_LABELS: Record<TestCategory, string> = { unit: "Unit", e2e: "E2E" };
 
-export function TestsPreview({ repo, prNumber }: Props) {
+export function TestsPreview(pr: PrContext) {
+  const { repo, prNumber } = pr;
   const current = useScopedFetch<TestFileItem>("test-cases", "files", repo, prNumber);
   const scope = current.scope;
   const files = current.data && visibleTestFiles(current.data, scope);
   const summary = current.data && summarize(current.data);
+  // 絞り込みで同じ名前のテストの順番が変わらないよう、絞り込む前の一覧から作る
+  const targets = useMemo(() => testTargets(current.data ?? []), [current.data]);
 
   return (
     <div className="api-preview">
@@ -57,7 +59,7 @@ export function TestsPreview({ repo, prNumber }: Props) {
             <div key={category} className="api-tag-group">
               <div className="api-tag">{CATEGORY_LABELS[category]}</div>
               {inCategory.map((f) => (
-                <TestFileView key={f.path} file={f} fullPath={scope === "changed"} />
+                <TestFileView key={f.path} file={f} fullPath={scope === "changed"} pr={pr} targets={targets} />
               ))}
             </div>
           );
@@ -78,7 +80,14 @@ function SummaryRow({ label, summary }: { label: string; summary: CategorySummar
   );
 }
 
-function TestFileView({ file, fullPath }: { file: TestFileItem; fullPath: boolean }) {
+type TestFileViewProps = {
+  file: TestFileItem;
+  fullPath: boolean;
+  pr: PrContext;
+  targets: Map<TestCaseItem, InsightTarget>;
+};
+
+function TestFileView({ file, fullPath, pr, targets }: TestFileViewProps) {
   return (
     <section className="api-spec">
       <header className="api-spec-header">
@@ -86,36 +95,48 @@ function TestFileView({ file, fullPath }: { file: TestFileItem; fullPath: boolea
         <span className="api-badge">{file.framework}</span>
       </header>
       <ul className="tests-cases">
-        {file.cases.map((c, i) => (
-          <TestCaseView key={`${c.kind}:${c.names.join("\u0000")}:${i}`} item={c} fullPath={fullPath} />
-        ))}
+        {file.cases.map((c) => {
+          const target = targets.get(c);
+          return target && <TestCaseView key={target.key} item={c} fullPath={fullPath} pr={pr} target={target} />;
+        })}
       </ul>
     </section>
   );
 }
 
+type TestCaseViewProps = { item: TestCaseItem; fullPath: boolean; pr: PrContext; target: InsightTarget };
+
 // 差分モードでは親の describe が隠れることがあるので、名前をパスごと表示する
-function TestCaseView({ item: c, fullPath }: { item: TestCaseItem; fullPath: boolean }) {
+function TestCaseView({ item: c, fullPath, pr, target }: TestCaseViewProps) {
+  const thread = useInsightThread(pr, target);
   const name = fullPath ? c.names.join(" > ") : c.names[c.names.length - 1];
   const indent = fullPath ? 0 : c.names.length - 1;
   return (
-    <li className={`tests-case change-${c.change}`} style={{ paddingLeft: `${indent * 16}px` }}>
-      <span className="godoc-kind">{c.kind}</span>
-      <span className={`tests-case-name${c.change === "removed" ? " deprecated" : ""}${c.dynamic ? " dynamic" : ""}`}>
-        {name}
-      </span>
-      {c.change !== "unchanged" && <span className={`api-badge change-${c.change}`}>{CHANGE_LABELS[c.change]}</span>}
-      {c.modifiers.map((m) => (
-        <span key={m} className="api-badge">
-          {m}
+    <>
+      <li className={`tests-case change-${c.change}`} style={{ paddingLeft: `${indent * 16}px` }}>
+        <span className="godoc-kind">{c.kind}</span>
+        <span className={`tests-case-name${c.change === "removed" ? " deprecated" : ""}${c.dynamic ? " dynamic" : ""}`}>
+          {name}
         </span>
-      ))}
-      {c.dynamic && (
-        <span className="api-badge" title="名前が実行時に決まります">
-          dynamic
-        </span>
+        {c.change !== "unchanged" && <span className={`api-badge change-${c.change}`}>{CHANGE_LABELS[c.change]}</span>}
+        {c.modifiers.map((m) => (
+          <span key={m} className="api-badge">
+            {m}
+          </span>
+        ))}
+        {c.dynamic && (
+          <span className="api-badge" title="名前が実行時に決まります">
+            dynamic
+          </span>
+        )}
+        <span className="api-muted">L{c.line}</span>
+        <InsightAskButton kind="test" thread={thread} />
+      </li>
+      {thread.visible && (
+        <li>
+          <InsightThread pr={pr} target={target} thread={thread} />
+        </li>
       )}
-      <span className="api-muted">L{c.line}</span>
-    </li>
+    </>
   );
 }
