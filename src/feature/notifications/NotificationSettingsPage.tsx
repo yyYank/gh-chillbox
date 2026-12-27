@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { appStorage } from "../../app-storage";
 import { applyStoredTheme } from "../../stored-theme";
-import { ChatScreeningSettings } from "../chat/ChatScreeningSettings";
 import { DISABLED_TYPES_KEY, NOTIFICATION_CATEGORIES } from "./notification-settings";
 
 function loadDisabledTypes(): Set<string> {
@@ -29,7 +28,7 @@ export function NotificationSettingsPage() {
 
   useEffect(() => {
     applyStoredTheme();
-    document.title = "設定 - ChillBox";
+    document.title = "通知設定 - ChillBox";
   }, []);
 
   const toggle = (key: string) => {
@@ -45,8 +44,7 @@ export function NotificationSettingsPage() {
 
   return (
     <div className="overview">
-      <h2 className="overview-title">設定</h2>
-      <h3>通知</h3>
+      <h2 className="overview-title">通知設定</h2>
       <p>オフにした種類の通知は、通知欄に表示されず未読数にも数えません。</p>
       <ul className="notification-settings-list">
         {NOTIFICATION_CATEGORIES.map((c) => (
@@ -68,7 +66,6 @@ export function NotificationSettingsPage() {
           </li>
         ))}
       </ul>
-      <ChatScreeningSettings />
       <a href="/">戻る</a>
     </div>
   );

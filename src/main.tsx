@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { Overview } from "./feature/overview/OverviewPage";
 import { NotificationSettingsPage } from "./feature/notifications/NotificationSettingsPage";
+import { ChatSettingsPage } from "./feature/chat/ChatSettingsPage";
 import { initAppStorage } from "./app-storage";
 
 const rootElement = document.getElementById("root");
@@ -16,6 +17,8 @@ initAppStorage().then(() => {
       <Overview />
     ) : location.pathname === "/settings" ? (
       <NotificationSettingsPage />
+    ) : location.pathname === "/chat-settings" ? (
+      <ChatSettingsPage />
     ) : (
       <App />
     );

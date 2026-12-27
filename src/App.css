@@ -4575,6 +4575,28 @@ tr:hover .memo-view-empty {
   opacity: 0.8;
 }
 
+.settings-page {
+  max-width: 720px;
+}
+
+.chat-screening-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.chat-screening-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  font: inherit;
+}
+
+.chat-screening-save {
+  align-self: flex-end;
+}
+
 .notification-settings-list {
   list-style: none;
   padding: 0;
