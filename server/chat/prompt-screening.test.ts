@@ -1,5 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { removeWords } from "./prompt-screening";
+import { parseWords, removeWords } from "./prompt-screening";
+
+describe("parseWords", () => {
+  it("1行に1語として読み、空白だけの行は無視する", () => {
+    expect(parseWords("青空商事\n\n  \nProject Orion\r\n")).toEqual(["青空商事", "Project Orion"]);
+  });
+
+  it("行頭や行末の空白も登録語の一部として残す", () => {
+    expect(parseWords(" 青空 ")).toEqual([" 青空 "]);
+  });
+
+  it("未保存なら登録語なしとして扱う", () => {
+    expect(parseWords(undefined)).toEqual([]);
+  });
+});
 
 describe("removeWords", () => {
   it("登録語を文中から取り除く", () => {

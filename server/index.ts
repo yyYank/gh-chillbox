@@ -11,6 +11,7 @@ import { isValidChatTarget } from "./chat/chat-target";
 import { newNonce, untrustedBlock } from "./chat/untrusted";
 import { chatSystemPrompt } from "./chat/chat-system-prompt";
 import { claudeArgs, execWithStdin } from "./chat/claude-cli";
+import { parseWords, removeWords, SCREENING_WORDS_KEY } from "./chat/prompt-screening";
 import { fillPrInfo } from "./chat/chat-pr-info";
 import { startDiffFetch } from "./chat/chat-diff";
 import { targetFileParts } from "./chat/chat-target-file";
@@ -552,7 +553,9 @@ app.post("/chat", async (c) => {
 
     // claude はコードを読んでから答えるため時間がかかる。Node のサーバーは1リクエストを300秒で打ち切るので、
     // それより先に claude を止めてエラーを返せるよう 295 秒にしている
-    const { stdout } = await execWithStdin("claude", args, prompt, {
+    // 顧客名などの登録語は、質問文だけでなく diff や PR 本文を含む全文から取り除く
+    const words = parseWords((await store.all())[SCREENING_WORDS_KEY]);
+    const { stdout } = await execWithStdin("claude", args, removeWords(prompt, words), {
       cwd: worktreeDir,
       timeout: 295000,
     });
