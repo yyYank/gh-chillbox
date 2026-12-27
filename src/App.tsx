@@ -696,6 +696,10 @@ export function App() {
           onCloseTabs={handleCloseTabs}
         />
       )}
+      {/* PC 表示では、どの画面でも設定だけをサイドドロワーに出す */}
+      <div className={`pc-settings-drawer${filterDrawerOpen ? " pc-settings-drawer-open" : ""}`}>
+        {settingsDrawerItems}
+      </div>
       {/* PR詳細のモバイル表示では設定だけをサイドドロワーに出す */}
       {selectedPr !== null && (
         <>
