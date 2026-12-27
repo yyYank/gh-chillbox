@@ -4641,19 +4641,61 @@ tr:hover .memo-view-empty {
 .chat-screening-settings {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.chat-screening-settings h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.chat-screening-settings p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.6;
 }
 
 .chat-screening-input {
   width: 100%;
   box-sizing: border-box;
-  padding: 8px;
-  font: inherit;
+  min-height: 160px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.chat-screening-input:focus {
+  border-color: var(--accent);
+}
+.chat-screening-input::placeholder {
+  color: var(--text-muted);
 }
 
 .chat-screening-save {
   align-self: flex-end;
+  padding: 8px 24px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.chat-screening-save:hover {
+  background: var(--accent-hover);
 }
 
 .notification-settings-list {

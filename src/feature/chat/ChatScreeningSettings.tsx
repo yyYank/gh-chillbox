@@ -15,6 +15,7 @@ export function ChatScreeningSettings() {
       <textarea
         className="chat-screening-input"
         aria-label="チャットから取り除く語"
+        placeholder={"青空商事\nProject Orion"}
         rows={6}
         value={value}
         onChange={(e) => setValue(e.target.value)}
